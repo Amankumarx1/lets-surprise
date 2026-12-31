@@ -277,7 +277,6 @@
       const img = document.createElement("img");
       img.src = c.img;
       img.alt = c.name;
-      img.loading = "lazy";
       imgWrap.appendChild(img);
       const name = document.createElement("strong");
       name.textContent = c.name;
