@@ -564,6 +564,10 @@ def create_app(db_path=DB_PATH) -> FastAPI:
         async def serve_scene():
             return FileResponse(FRONTEND_DIR / "scene.js", media_type="application/javascript")
 
+        @app.get("/landing.js")
+        async def serve_landing():
+            return FileResponse(FRONTEND_DIR / "landing.js", media_type="application/javascript")
+
         @app.get("/manifest.json")
         async def serve_manifest():
             return FileResponse(FRONTEND_DIR / "manifest.json", media_type="application/manifest+json")

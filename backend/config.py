@@ -7,7 +7,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 _DEFAULT_DATA_DIR = Path("/tmp/lets-surprise-data") if os.getenv("VERCEL") else BASE_DIR / "data"
 DATA_DIR = Path(os.getenv("NEW_YEAR_CHIT_DATA_DIR", os.getenv("MY_SANTA_DATA_DIR", str(_DEFAULT_DATA_DIR))))
 DB_PATH = Path(os.getenv("NEW_YEAR_CHIT_DB_PATH", os.getenv("MY_SANTA_DB_PATH", str(DATA_DIR / "new_year_chit.db"))))
-FRONTEND_DIR = BASE_DIR / "frontend"
+_DEFAULT_FRONTEND_DIR = BASE_DIR / "public" if (BASE_DIR / "public").exists() else BASE_DIR / "frontend"
+FRONTEND_DIR = _DEFAULT_FRONTEND_DIR
 
 ROOM_CODE_PREFIX = "NY27-"
 ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"

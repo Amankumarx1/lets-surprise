@@ -112,13 +112,18 @@
 
           <div class="hero-gift-wrap">
             <div class="hero-gift-glow" aria-hidden="true"></div>
-            <img
-              src="/assets/gift-2027-hero.webp"
-              alt="Glossy metallic gold 2027 numerals resting on a plush crimson gift box with a golden satin bow"
-              class="hero-gift-img"
-              width="760"
-              height="570"
-            />
+            <button type="button" class="hero-gift-btn" id="hero-gift-btn" aria-label="Tap the 2027 gift box for a New Year surprise">
+              <img
+                src="/assets/gift-2027-hero.webp"
+                alt="Glossy metallic gold 2027 numerals resting on a plush crimson gift box with a golden satin bow"
+                class="hero-gift-img"
+                width="760"
+                height="570"
+                draggable="false"
+              />
+              <span class="hero-gift-hint" aria-hidden="true">Tap the gift ✨</span>
+            </button>
+            <div class="hero-fortune-pill hidden" id="hero-fortune-pill" role="status" aria-live="polite"></div>
           </div>
 
           <aside class="hero-right-copy">
@@ -128,16 +133,23 @@
             </div>
           </aside>
 
+          <div class="hero-countdown-strip" id="hero-midnight-countdown" aria-live="off"></div>
+
           <div class="hero-cta-wrap">
             <button type="button" class="btn btn-cream-solid btn-lg hero-main-cta" data-action="open-create">
               Create Your Surprise Circle <span aria-hidden="true">→</span>
             </button>
+            <form class="hero-quick-join" id="hero-quick-join-form" novalidate aria-label="Quick join with room code">
+              <input id="hero-quick-join-input" type="text" maxlength="16" placeholder="NY27-XXXX" aria-label="Enter room code" autocomplete="off" />
+              <button type="submit" class="btn btn-gold btn-sm">Join →</button>
+            </form>
           </div>
         </div>
+        <div class="hero-trail-layer" id="hero-trail-layer" aria-hidden="true"></div>
       </section>
 
       <main class="landing-main">
-        <section class="landing-section" id="how-it-works">
+        <section class="landing-section reveal-on-scroll" id="how-it-works">
           <div class="section-head">
             <div class="eyebrow">A LITTLE MYSTERY. A BRIGHT 2027.</div>
             <h2>The classic folded-chit surprise, crafted for your crew.</h2>
@@ -174,7 +186,60 @@
           </div>
         </section>
 
-        <section class="landing-section">
+        <!-- INTERACTIVE PLAYGROUND: LIVE 3D ROOFTOP SLIDER + SCRATCH DEMO -->
+        <section class="landing-section reveal-on-scroll" id="try-it-live">
+          <div class="section-head">
+            <div class="eyebrow">TRY IT LIVE · NO SIGN-UP</div>
+            <h2>Watch your rooftop fill up &amp; scratch a real foil chit.</h2>
+            <p>Drag the friend slider to preview the dynamic 3D terrace, or scratch the gold card below.</p>
+          </div>
+          <div class="playground-grid">
+            <div class="playground-card">
+              <div class="playground-head">
+                <span class="eyebrow">LIVE 3D ROOFTOP PREVIEW</span>
+                <span class="roster-total-pill" id="landing-circle-count-label">4 friends seated</span>
+              </div>
+              <div class="scene-stage demo-rooftop-stage" id="landing-rooftop-preview">
+                <div class="scene-seats-layer demo-seats-layer"></div>
+              </div>
+              <div class="demo-slider-row">
+                <span>1</span>
+                <input id="landing-circle-slider" type="range" min="1" max="8" value="4" aria-label="Number of friends in demo circle" />
+                <span>8</span>
+              </div>
+              <p class="playground-note">Tap any friend on the rug to start a circle as them!</p>
+            </div>
+
+            <div class="playground-card playground-scratch-card">
+              <div class="playground-head">
+                <span class="eyebrow">GOLD-FOIL SCRATCH DEMO</span>
+                <button type="button" class="studio-chip-btn" id="btn-reset-demo-scratch">Reset foil</button>
+              </div>
+              <div class="demo-scratch-box">
+                <div class="demo-scratch-under">
+                  <div class="eyebrow" style="color: #9b0814; margin-bottom: 6px">YOUR 2027 SURPRISE</div>
+                  <div class="demo-scratch-title">Your Best Crew ✨</div>
+                  <div class="demo-scratch-sub">Scratch-to-reveal suspense, plus custom confetti &amp; doodles!</div>
+                </div>
+                <canvas id="demo-scratch-canvas" class="scratch-canvas" aria-label="Interactive gold foil scratch demo"></canvas>
+              </div>
+              <p class="playground-note" id="demo-scratch-status">Drag with mouse or thumb to test the tactile reveal!</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- MEET THE 3D CAST STRIP -->
+        <section class="landing-section reveal-on-scroll" id="meet-the-cast">
+          <div class="section-head" style="margin-bottom: 24px">
+            <div class="eyebrow">PICK YOUR 2027 LOOK</div>
+            <h2>Meet the 3D rooftop cast.</h2>
+            <p>Click any character to open your circle with that look already selected.</p>
+          </div>
+          <div class="cast-strip" id="landing-cast-strip"></div>
+        </section>
+
+        <!-- PRIVACY + LIVE ZERO-SELF-MATCH VISUALIZER -->
+        <section class="landing-section reveal-on-scroll">
           <div class="privacy-banner">
             <div>
               <div class="eyebrow">PRIVACY &amp; FAIRNESS BY DESIGN</div>
@@ -183,15 +248,58 @@
                 Every match is created server-side with cryptographic randomness and
                 locked in one atomic transaction. Your browser never receives the full pairing list.
               </p>
+              <ul class="privacy-list" style="margin-top: 18px">
+                <li><span class="check" aria-hidden="true">✦</span><span>Unique names &amp; guaranteed one-to-one draw with zero self-matches.</span></li>
+                <li><span class="check" aria-hidden="true">✦</span><span>4-digit hashed Recovery PINs keep your chit safe if you switch phones.</span></li>
+                <li><span class="check" aria-hidden="true">✦</span><span>Local browser Records let you check past rounds, guesses &amp; stats anytime.</span></li>
+              </ul>
             </div>
-            <ul class="privacy-list">
-              <li><span class="check" aria-hidden="true">✦</span><span>Unique names &amp; guaranteed one-to-one draw with zero self-matches.</span></li>
-              <li><span class="check" aria-hidden="true">✦</span><span>Room-scoped tokens keep your surprise safe across refreshes &amp; reconnects.</span></li>
-              <li><span class="check" aria-hidden="true">✦</span><span>Live progress shows only total reveals — never who just opened their chit.</span></li>
-            </ul>
+            <div class="derangement-demo-card">
+              <div class="eyebrow" style="margin-bottom: 8px">LIVE DRAW SIMULATOR</div>
+              <div id="derangement-demo-svg" class="derangement-demo-svg"></div>
+              <p id="derangement-demo-note" class="derangement-demo-note"></p>
+              <button type="button" class="btn btn-gold btn-sm" id="btn-shuffle-demo">Shuffle 4 Friends 🎲</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- INTERACTIVE FAQ ACCORDION -->
+        <section class="landing-section reveal-on-scroll" id="faq">
+          <div class="section-head" style="margin-bottom: 26px">
+            <div class="eyebrow">QUICK ANSWERS</div>
+            <h2>Everything to know before midnight.</h2>
+          </div>
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>Do my friends need to create an account or download an app?</summary>
+              <p>Nope! Just share your <strong>NY27-XXXX</strong> code or QR invite link. Friends tap, design their chit, pick a 3D character, and drop straight into the rooftop circle.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Can anyone peek at who got whom before the exchange ends?</summary>
+              <p>Never. Assignments are locked atomically on the server with zero self-matches. Everyone only sees total open counts until the host optionally unlocks the Grand Finale circle.</p>
+            </details>
+            <details class="faq-item">
+              <summary>What if someone closes their tab or switches phones?</summary>
+              <p>Every player gets a 4-digit <strong>Recovery PIN</strong> saved in their header and local Records. Enter your name and PIN in the Join modal to pick right back up with your exact chit.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Can we stop specific people (like couples or siblings) from pairing?</summary>
+              <p>Yes! When the host clicks <strong>Lock roster &amp; Start Draw</strong>, an optional <em>Prevent Pairing</em> box lets you block pairs bidirectionally while keeping the draw fair.</p>
+            </details>
+            <details class="faq-item">
+              <summary>Can we play multiple rounds with the same friends?</summary>
+              <p>Yes! After the Grand Finale reveal, the host can tap <strong>Play Round 2 🔁</strong> to keep the exact same crew, avatars, and custom chits for a brand-new draw — and every round is logged in <strong>Records</strong>.</p>
+            </details>
           </div>
         </section>
       </main>
+
+      <!-- Sticky Floating CTA Pill (visible after scrolling past hero) -->
+      <div class="sticky-landing-cta" id="sticky-landing-cta" aria-label="Quick circle actions">
+        <span class="sticky-brand">Let's Surprise</span>
+        <button type="button" class="btn btn-outline-cream btn-sm" data-action="open-join">Join Code</button>
+        <button type="button" class="btn btn-cream-solid btn-sm" data-action="open-create">Create Circle →</button>
+      </div>
 
       <footer class="site-footer">
         <div class="footer-brand">Let's Surprise</div>
@@ -768,5 +876,6 @@
     <script src="/chit-studio.js"></script>
     <script src="/scene.js"></script>
     <script src="/app.js"></script>
+    <script src="/landing.js"></script>
   </body>
 </html>

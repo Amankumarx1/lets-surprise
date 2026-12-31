@@ -447,9 +447,11 @@
     } else if (viewId === "view-reveal") {
       sparklesLanding.stop();
       sparklesReveal.start();
+      $("sticky-landing-cta")?.classList.remove("is-visible");
     } else {
       sparklesLanding.stop();
       sparklesReveal.stop();
+      $("sticky-landing-cta")?.classList.remove("is-visible");
       startMidnightClock();
     }
   }
@@ -492,13 +494,16 @@
     }
   }
 
-  function openCreateModal() {
+  function openCreateModal({ avatarStyle = null } = {}) {
     $("create-error").classList.add("hidden");
     $("create-chit-studio-wrap").classList.toggle("hidden", !$("create-host-participates").checked);
     if (!createStudio) {
       createStudio = new StudioAPI.ChitStudio($("create-chit-studio-wrap"), {
         getName: () => $("create-host-name").value.trim() || "Your Name",
+        initialStyle: avatarStyle ? { ...StudioAPI.DEFAULT_STYLE, avatar_style: avatarStyle } : null,
       });
+    } else if (avatarStyle) {
+      createStudio.setStyle({ ...createStudio.getStyle(), avatar_style: avatarStyle });
     } else {
       createStudio.refreshPreview();
     }
@@ -2045,6 +2050,16 @@
     disconnectWs();
     showView("view-landing");
   }
+
+  document.addEventListener("lets-surprise:pick-avatar", (ev) => {
+    const slug = ev.detail?.slug;
+    if (slug) openCreateModal({ avatarStyle: slug });
+  });
+  document.addEventListener("lets-surprise:quick-join", (ev) => {
+    const code = (ev.detail?.code || "").trim().toUpperCase();
+    if (code) enterRoom(code);
+    else openJoinModal();
+  });
 
   syncSoundButtons();
   syncAmbienceButtons();

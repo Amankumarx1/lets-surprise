@@ -3,13 +3,29 @@
   "version": 2,
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/api/(.*)",
       "destination": "/api/index.py"
+    },
+    {
+      "source": "/ws/(.*)",
+      "destination": "/api/index.py"
+    },
+    {
+      "source": "/room/(.*)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/create",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/join",
+      "destination": "/index.html"
     }
   ],
   "functions": {
     "api/index.py": {
-      "includeFiles": "{backend/**,frontend/**}"
+      "includeFiles": "backend/**"
     }
   }
 }
