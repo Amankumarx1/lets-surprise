@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Let's Surprise — Happy New Year 2027</title>
+    <meta
+      name="description"
+      content="Create a private Let's Surprise circle for New Year 2027. Design your own custom named chit, invite friends, and unfold a guaranteed zero-self-match surprise."
+    />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#9b0814" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%239b0814'/%3E%3Crect x='16' y='26' width='32' height='24' rx='4' fill='%23e11d2a' stroke='%23ffd166' stroke-width='2'/%3E%3Crect x='29' y='26' width='6' height='24' fill='%23ffd166'/%3E%3Cpath d='M16 34h32' stroke='%23ffd166' stroke-width='5'/%3E%3Cpath d='M32 26c-7 0-12-9-6-11s6 11 6 11zm0 0c7 0 12-9 6-11s-6 11-6 11z' fill='%23ffd166'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=Lobster+Two:ital,wght@1,700&family=Space+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+    <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
+
+    <!-- ==================== VIEW 1: LET'S SURPRISE LANDING ==================== -->
+    <div id="view-landing">
+      <section class="landing-hero" aria-label="Let's Surprise Happy New Year 2027">
+        <!-- Layered velvet-red organic wave backdrop matching reference mockup -->
+        <svg class="hero-waves" viewBox="0 0 1440 860" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <radialGradient id="rubyGlow" cx="50%" cy="48%" r="55%">
+              <stop offset="0%" stop-color="#d61b26" stop-opacity="0.72" />
+              <stop offset="65%" stop-color="#9e0914" stop-opacity="0.15" />
+              <stop offset="100%" stop-color="#69040c" stop-opacity="0.65" />
+            </radialGradient>
+            <linearGradient id="orbitGold" x1="0%" y1="50%" x2="100%" y2="50%">
+              <stop offset="0%" stop-color="#ffd166" stop-opacity="0.2" />
+              <stop offset="22%" stop-color="#ffe7a3" stop-opacity="0.95" />
+              <stop offset="50%" stop-color="#ffd166" stop-opacity="0.88" />
+              <stop offset="78%" stop-color="#ffe7a3" stop-opacity="0.95" />
+              <stop offset="100%" stop-color="#ffd166" stop-opacity="0.18" />
+            </linearGradient>
+          </defs>
+          <rect width="1440" height="860" fill="url(#rubyGlow)" />
+          <path d="M-120 420 Q 160 110 560 40 L 1440 0 L 1440 860 L -120 860 Z" fill="rgba(196, 17, 29, 0.28)" />
+          <path d="M-100 660 Q 340 500 720 790 T 1560 560 L 1560 900 L -100 900 Z" fill="rgba(116, 4, 14, 0.42)" />
+          <circle cx="1320" cy="70" r="260" fill="rgba(218, 22, 34, 0.34)" />
+          <!-- Luminous gold elliptical orbit ring sweeping around 2027 -->
+          <ellipse
+            cx="720"
+            cy="495"
+            rx="620"
+            ry="112"
+            transform="rotate(-9 720 495)"
+            fill="none"
+            stroke="url(#orbitGold)"
+            stroke-width="2.2"
+          />
+          <ellipse
+            cx="720"
+            cy="495"
+            rx="620"
+            ry="112"
+            transform="rotate(-9 720 495)"
+            fill="none"
+            stroke="rgba(255, 228, 150, 0.3)"
+            stroke-width="7"
+          />
+        </svg>
+
+        <canvas id="sparkle-canvas-landing" class="sparkle-canvas" aria-hidden="true"></canvas>
+
+        <!-- Decorative four-point sparkle stars echoing reference mockup -->
+        <span class="hero-star star-1" aria-hidden="true">✦</span>
+        <span class="hero-star star-2" aria-hidden="true">✦</span>
+        <span class="hero-star star-3" aria-hidden="true">✦</span>
+        <span class="hero-star star-4" aria-hidden="true">✦</span>
+        <span class="hero-star star-5" aria-hidden="true">✧</span>
+
+        <header class="hero-nav">
+          <a href="/" class="brand-lockup" data-action="go-home" aria-label="Let's Surprise home">
+            <img src="/assets/gift-box-icon.webp" alt="" class="brand-gift-icon" width="44" height="44" />
+            <span class="brand-stack">
+              <span class="brand-line-top">Let's <span class="brand-rays" aria-hidden="true"><i></i><i></i><i></i></span></span>
+              <span class="brand-line-bot">Surprise</span>
+            </span>
+          </a>
+          <div class="hero-nav-actions">
+            <button type="button" class="btn btn-outline-cream btn-sm" data-action="open-records" title="View your saved game history on this device">
+              Records <span class="records-badge hidden">0</span>
+            </button>
+            <button type="button" class="btn btn-outline-cream btn-sm" data-action="open-create">
+              Create
+            </button>
+            <button type="button" class="btn btn-cream-solid btn-sm" data-action="open-join">
+              Join
+            </button>
+          </div>
+        </header>
+
+        <div class="hero-stage">
+          <div class="hero-happy-row" aria-hidden="true">
+            <span class="happy-rule"></span>
+            <span class="hero-happy-script">Happy</span>
+            <span class="happy-rule"></span>
+          </div>
+
+          <h1 class="hero-newyear-title">
+            <span class="sr-only">Happy </span>New Year<span class="sr-only"> 2027 — Let's Surprise</span>
+          </h1>
+
+          <div class="hero-gift-wrap">
+            <div class="hero-gift-glow" aria-hidden="true"></div>
+            <img
+              src="/assets/gift-2027-hero.webp"
+              alt="Glossy metallic gold 2027 numerals resting on a plush crimson gift box with a golden satin bow"
+              class="hero-gift-img"
+              width="760"
+              height="570"
+            />
+          </div>
+
+          <aside class="hero-right-copy">
+            <h2>Invite friends<br />and spread the joy!</h2>
+            <div class="copy-divider" aria-hidden="true">
+              <span></span><b>✦</b><span></span>
+            </div>
+          </aside>
+
+          <div class="hero-cta-wrap">
+            <button type="button" class="btn btn-cream-solid btn-lg hero-main-cta" data-action="open-create">
+              Create Your Surprise Circle <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <main class="landing-main">
+        <section class="landing-section" id="how-it-works">
+          <div class="section-head">
+            <div class="eyebrow">A LITTLE MYSTERY. A BRIGHT 2027.</div>
+            <h2>The classic folded-chit surprise, crafted for your crew.</h2>
+            <p>
+              Create a private Surprise Circle, let every friend design their own named chit,
+              gather around the glowing 2027 bowl, and draw with zero self-matches.
+            </p>
+          </div>
+          <div class="steps-grid">
+            <article class="step-card">
+              <div class="step-num">1</div>
+              <h3>Create your circle</h3>
+              <p>
+                Name your New Year 2027 exchange, style your own chit, and share your
+                unique <strong>NY27-XXXX</strong> code or QR invite.
+              </p>
+            </article>
+            <article class="step-card">
+              <div class="step-num">2</div>
+              <h3>Design &amp; drop chits live</h3>
+              <p>
+                Every friend joins and customizes their chit — colors, fonts, stickers,
+                tagline, and freehand doodle — popping confetti into the bowl.
+              </p>
+            </article>
+            <article class="step-card">
+              <div class="step-num">3</div>
+              <h3>Draw &amp; unfold privately</h3>
+              <p>
+                Lock the roster to run a fair cryptographic draw. Each person unfolds
+                the exact custom chit their match designed — never their own name.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section class="landing-section">
+          <div class="privacy-banner">
+            <div>
+              <div class="eyebrow">PRIVACY &amp; FAIRNESS BY DESIGN</div>
+              <h2>Nobody ever picks their own named chit.</h2>
+              <p>
+                Every match is created server-side with cryptographic randomness and
+                locked in one atomic transaction. Your browser never receives the full pairing list.
+              </p>
+            </div>
+            <ul class="privacy-list">
+              <li><span class="check" aria-hidden="true">✦</span><span>Unique names &amp; guaranteed one-to-one draw with zero self-matches.</span></li>
+              <li><span class="check" aria-hidden="true">✦</span><span>Room-scoped tokens keep your surprise safe across refreshes &amp; reconnects.</span></li>
+              <li><span class="check" aria-hidden="true">✦</span><span>Live progress shows only total reveals — never who just opened their chit.</span></li>
+            </ul>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <div class="footer-brand">Let's Surprise</div>
+        <p style="margin: 0">Happy New Year 2027 · Friends · Families · Surprise Circles</p>
+      </footer>
+    </div>
+
+    <!-- ==================== VIEW 2: SURPRISE CIRCLE / ROOFTOP CHIT GAME ==================== -->
+    <div id="view-room" class="room-view hidden">
+      <header class="app-header">
+        <a href="/" class="brand-lockup brand-compact" data-action="go-home" aria-label="Let's Surprise home">
+          <img src="/assets/gift-box-icon.webp" alt="" class="brand-gift-icon" width="36" height="36" />
+          <span class="brand-stack">
+            <span class="brand-line-top">Let's</span>
+            <span class="brand-line-bot">Surprise</span>
+          </span>
+        </a>
+        <div class="app-header-actions">
+          <button type="button" class="btn btn-outline-cream btn-icon" data-action="open-records" title="View your saved game records">
+            Records <span class="records-badge hidden">0</span>
+          </button>
+          <button type="button" class="btn btn-outline-cream btn-icon" data-action="toggle-ambience" aria-pressed="false" title="Toggle soft ambient New Year chimes">
+            ♫ Music
+          </button>
+          <button type="button" class="btn btn-outline-cream btn-icon" data-action="toggle-sound" aria-pressed="true">
+            🔊 Sound On
+          </button>
+          <button type="button" class="btn btn-outline-cream btn-icon" data-action="open-qr">
+            QR Invite
+          </button>
+          <button type="button" class="btn btn-cream-solid btn-icon" data-action="copy-invite">
+            Copy invite link
+          </button>
+        </div>
+      </header>
+
+      <main class="room-shell">
+        <div class="room-head">
+          <div class="room-title-wrap">
+            <div class="eyebrow">LET'S SURPRISE · NEW YEAR 2027</div>
+            <h1 id="room-name-heading">Midnight 2027 Crew</h1>
+            <div class="room-meta-row">
+              <button type="button" class="code-chip" data-action="copy-code" title="Copy room code">
+                <span id="room-code-badge">NY27-XXXX</span>
+                <span aria-hidden="true">⧉</span>
+              </button>
+              <span class="meta-pill">
+                <span id="ws-status-dot" class="live-dot" aria-hidden="true"></span>
+                <span id="ws-status-text">Live</span>
+              </span>
+              <span class="meta-pill code-meta-pill hidden" id="room-round-pill">Round 2</span>
+              <span class="meta-pill hidden" id="my-pin-pill" title="Save this 4-digit PIN to recover your chit if you switch phones">PIN: ----</span>
+            </div>
+          </div>
+          <div id="host-edit-wrap" class="hidden">
+            <button type="button" class="btn btn-outline-cream btn-sm" data-action="open-edit-room">
+              Edit room settings
+            </button>
+          </div>
+        </div>
+
+        <div class="room-grid">
+          <aside class="sidebar-stack" aria-label="Room roster and activity">
+            <div class="panel">
+              <div class="eyebrow">THE CIRCLE IS GROWING</div>
+              <div class="party-count" id="party-count-label">0 friends have joined</div>
+              <div class="progress-track" role="progressbar" id="lobby-progress-bar" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0">
+                <div class="progress-fill" id="lobby-progress-fill"></div>
+              </div>
+              <div class="progress-caption">
+                <span id="lobby-progress-left">0 ready</span>
+                <span id="lobby-progress-right">Target: 8</span>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div class="eyebrow">AROUND THE BOWL</div>
+                <span id="roster-count-pill" class="roster-total-pill">0</span>
+              </div>
+              <ul class="roster-list" id="roster-list"></ul>
+            </div>
+
+            <div class="panel">
+              <div class="eyebrow">LIVE ROOM ACTIVITY</div>
+              <div class="feed" id="activity-feed" aria-live="polite"></div>
+            </div>
+          </aside>
+
+          <section class="scene-card" aria-label="New Year 2027 Chit Circle">
+            <div class="scene-stage" id="lobby-scene-stage">
+              <div class="scene-chits-layer" id="lobby-chits-layer" aria-hidden="true"></div>
+              <div class="scene-reactions-layer" id="scene-reactions-layer" aria-hidden="true"></div>
+              <div class="scene-seats-layer" id="scene-seats-layer"></div>
+              <div class="scene-count-pill" id="scene-count-pill" aria-live="polite">0 seated</div>
+              <div class="midnight-clock-pill" id="midnight-clock-pill" aria-live="off">⏳ 2027</div>
+              <div class="seat-popover hidden" id="seat-popover" role="dialog" aria-label="Participant preview"></div>
+              <div class="scene-extra-badge hidden" id="scene-extra-badge"></div>
+            </div>
+
+            <div class="scene-footer">
+              <!-- Live Reaction Dock & Fireworks Trigger -->
+              <div class="reaction-dock" role="toolbar" aria-label="Live party reactions">
+                <button type="button" class="react-btn" data-react="🎉" title="Send confetti">🎉</button>
+                <button type="button" class="react-btn" data-react="🔥" title="Send fire">🔥</button>
+                <button type="button" class="react-btn" data-react="🥂" title="Cheers!">🥂</button>
+                <button type="button" class="react-btn" data-react="✨" title="Sparkle">✨</button>
+                <button type="button" class="react-btn" data-react="😂" title="Laugh">😂</button>
+                <button type="button" class="react-btn react-firework" data-action="launch-firework" title="Launch fireworks for everyone">🎆 Fireworks</button>
+              </div>
+              <!-- 1-Tap Character Speech Bubbles -->
+              <div class="speech-dock" role="toolbar" aria-label="Quick rooftop chat bubbles">
+                <button type="button" class="speech-chip" data-say="I'm ready! ✅">I'm ready! ✅</button>
+                <button type="button" class="speech-chip" data-say="Hurry up! ⏰">Hurry up! ⏰</button>
+                <button type="button" class="speech-chip" data-say="Don't peek! 👀">Don't peek! 👀</button>
+                <button type="button" class="speech-chip" data-say="Happy 2027! 🥂">Happy 2027! 🥂</button>
+                <button type="button" class="speech-chip" data-say="Love your chit! ✨">Love your chit! ✨</button>
+              </div>
+
+              <p class="bowl-ready-eyebrow" id="bowl-ready-label">0 / 8 FRIENDS READY</p>
+
+              <!-- Host Controls -->
+              <div id="host-controls-zone" class="hidden">
+                <div class="bowl-actions">
+                  <button type="button" class="btn btn-cream-solid btn-lg" id="btn-start-draw" data-action="open-confirm-draw">
+                    Lock roster &amp; Start Draw
+                  </button>
+                  <button type="button" class="btn btn-outline-cream btn-lg" data-action="open-qr">
+                    Invite friends
+                  </button>
+                </div>
+                <p class="host-helper" id="host-draw-helper">
+                  You need at least 2 participants to start the draw.
+                </p>
+              </div>
+
+              <!-- Guest Controls -->
+              <div id="guest-controls-zone" class="hidden">
+                <div class="guest-waiting-note">
+                  <span class="live-dot" aria-hidden="true"></span>
+                  Waiting for the host to lock the roster and start the draw…
+                </div>
+                <div class="bowl-actions">
+                  <button type="button" class="btn btn-cream-solid" data-action="open-qr">
+                    Invite more friends
+                  </button>
+                </div>
+              </div>
+
+              <!-- Ready Toggle + Customize My Chit Bar -->
+              <div id="customize-chit-bar" class="customize-chit-bar hidden">
+                <button type="button" class="btn btn-outline-cream btn-sm" id="btn-ready-toggle" data-action="toggle-ready" aria-pressed="false">
+                  ○ I'm Ready!
+                </button>
+                <div id="my-chit-mini-preview" class="my-chit-mini"></div>
+                <button type="button" class="btn btn-outline-cream btn-sm" data-action="open-my-chit">
+                  🎨 Customize my chit
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <!-- ==================== OVERLAY: DRAW COUNTDOWN ==================== -->
+    <div id="overlay-countdown" class="countdown-overlay hidden" role="dialog" aria-modal="true" aria-label="Draw countdown">
+      <div class="reveal-eyebrow">LOCKING ROSTER &amp; MIXING THE 2027 BOWL</div>
+      <div class="countdown-num" id="countdown-num">3</div>
+      <p style="margin: 0; font-size: 16px; color: #ffe8c8">Shuffling everyone's custom chits — zero self-matches…</p>
+      <div class="countdown-bowl swirling" aria-hidden="true">
+        <div class="countdown-aura"></div>
+        <img src="/assets/ny27-bowl-back.webp" alt="" class="bowl-layer-back" />
+        <div class="bowl-chits-layer" id="countdown-chits-layer"></div>
+        <img src="/assets/ny27-bowl-front.webp" alt="" class="bowl-layer-front" />
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 3: PRIVATE CHIT REVEAL & COMPLETED ==================== -->
+    <div id="view-reveal" class="reveal-view hidden">
+      <canvas id="sparkle-canvas-reveal" class="sparkle-canvas" aria-hidden="true"></canvas>
+
+      <header class="reveal-topbar">
+        <a href="/" class="brand-lockup brand-compact" data-action="go-home" aria-label="Let's Surprise home">
+          <img src="/assets/gift-box-icon.webp" alt="" class="brand-gift-icon" width="36" height="36" />
+          <span class="brand-stack">
+            <span class="brand-line-top">Let's</span>
+            <span class="brand-line-bot">Surprise</span>
+          </span>
+        </a>
+        <div class="app-header-actions">
+          <span class="meta-pill code-meta-pill" id="reveal-room-code-pill">NY27-XXXX</span>
+          <button type="button" class="btn btn-outline-cream btn-sm" data-action="open-records" title="View your saved game records">
+            Records <span class="records-badge hidden">0</span>
+          </button>
+          <button type="button" class="btn btn-outline-cream btn-sm" data-action="toggle-ambience" aria-pressed="false">
+            ♫ Music
+          </button>
+          <button type="button" class="btn btn-outline-cream btn-sm" data-action="toggle-sound" aria-pressed="true">
+            🔊 Sound On
+          </button>
+        </div>
+      </header>
+
+      <main class="reveal-main">
+        <div id="completed-banner" class="completed-banner hidden" role="status">
+          <span class="badge-emoji" aria-hidden="true">🎆</span>
+          <div>
+            <strong>Everyone has their 2027 surprise!</strong>
+            <span id="completed-banner-sub">All chits have been privately revealed. Happy New Year 2027!</span>
+          </div>
+        </div>
+
+        <div class="reveal-eyebrow" id="reveal-eyebrow">YOUR 2027 SURPRISE IS READY</div>
+        <h1 id="reveal-heading">A little surprise<br />for the new year.</h1>
+        <p class="reveal-subtitle" id="reveal-subtitle">
+          Circle <strong id="reveal-room-name">Midnight 2027 Crew</strong> · Roster locked &amp; drawn securely.
+        </p>
+
+        <!-- Interactive Bowl Pick (first-time reveal) -->
+        <div id="bowl-pick-wrap" class="bowl-pick-wrap hidden">
+          <div class="bowl-pick-stage">
+            <div class="bowl-ripple-ring" id="bowl-ripple-ring" aria-hidden="true"></div>
+            <img src="/assets/ny27-bowl-back.webp" alt="" class="bowl-layer-back" aria-hidden="true" />
+            <div class="bowl-pick-chits" id="bowl-pick-chits" aria-label="Pick a folded chit from the bowl"></div>
+            <img src="/assets/ny27-bowl-front.webp" alt="" class="bowl-layer-front" aria-hidden="true" />
+          </div>
+          <p class="bowl-pick-hint">Tap any folded chit inside the bowl to pull your 2027 surprise!</p>
+        </div>
+
+        <!-- Participant Sealed Chit / Scratch-Off Gold Foil Reveal -->
+        <div id="chit-sealed-wrap" class="chit-stage hidden">
+          <div class="chit-sealed" id="chit-sealed-card">
+            <div class="chit-flap" aria-hidden="true"></div>
+            <div class="wax-seal" id="reveal-wax-seal" aria-hidden="true">2027</div>
+            <h2 id="chit-sealed-title">Your secret chit is waiting</h2>
+            <p id="chit-sealed-copy">
+              Make sure nobody is peeking over your shoulder, then unfold your chit privately.
+            </p>
+            <button type="button" class="btn btn-ruby btn-lg" id="btn-reveal-chit" data-action="reveal-chit">
+              Pull &amp; reveal my chit
+            </button>
+          </div>
+        </div>
+
+        <!-- Gold-foil Scratch-Off Reveal Layer -->
+        <div id="scratch-wrap" class="chit-stage hidden">
+          <div class="scratch-card">
+            <div id="scratch-under-mount"></div>
+            <canvas id="scratch-canvas" class="scratch-canvas" aria-label="Scratch gold foil to reveal your match"></canvas>
+          </div>
+          <p class="scratch-hint">Drag to scratch off the gold foil — or tap below to break the seal instantly!</p>
+          <button type="button" class="btn btn-outline-cream btn-sm" id="btn-skip-scratch" data-action="finish-scratch">
+            Break seal instantly ✨
+          </button>
+        </div>
+
+        <!-- Participant Opened Paper Card (exact custom chit crafted by match!) -->
+        <div id="chit-opened-wrap" class="chit-stage hidden">
+          <div id="custom-reveal-mount"></div>
+        </div>
+
+        <!-- Guess Who Picked You Mini-Game (locked at Grand Finale) -->
+        <section id="guess-section" class="guess-card hidden" aria-label="Guess who picked your chit">
+          <div class="reveal-eyebrow" style="margin-bottom: 6px">BONUS MINI-GAME</div>
+          <h3 style="margin: 0 0 4px; font-family: var(--font-serif); font-size: 20px; color: var(--cream)">Who do you think picked your chit?</h3>
+          <p class="guess-sub" id="guess-status-text">Lock in 1 secret guess before the host reveals the circle!</p>
+          <div class="guess-controls">
+            <select id="guess-select" aria-label="Pick who you think got you"></select>
+            <button type="button" class="btn btn-gold btn-sm" id="btn-submit-guess" data-action="submit-guess">Lock guess 🎯</button>
+          </div>
+        </section>
+
+        <!-- Grand Finale Circle Ring (only shown after host ends the party!) -->
+        <section id="finale-circle-section" class="finale-section hidden" aria-label="Grand Finale Surprise Circle">
+          <div class="reveal-eyebrow" style="margin-bottom: 10px">GRAND FINALE · THE 2027 SURPRISE RING</div>
+          <div id="finale-winners-banner" class="finale-winners hidden"></div>
+          <div id="finale-ring-mount" class="finale-ring-mount"></div>
+          <div style="margin-top: 14px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap">
+            <button type="button" class="btn btn-outline-cream btn-sm" id="btn-save-finale-png" data-action="save-finale-png">
+              Save Finale PNG
+            </button>
+            <button type="button" class="btn btn-cream-solid btn-sm hidden" id="btn-rematch-round2" data-action="start-rematch">
+              Play Round 2 🔁
+            </button>
+          </div>
+        </section>
+
+        <!-- Non-participating Organizer View -->
+        <div id="organizer-only-wrap" class="chit-stage hidden">
+          <div class="chit-sealed" style="padding-top: 44px">
+            <div class="wax-seal" aria-hidden="true">Host</div>
+            <h2>The draw is locked &amp; live!</h2>
+            <p>
+              You chose to organize without joining the draw, so you don't have a chit.
+              Assignments stay 100% private — you'll see only the total reveal count below.
+            </p>
+          </div>
+        </div>
+
+        <div class="reveal-actions">
+          <button type="button" class="btn btn-cream-solid btn-lg hidden" id="btn-hide-chit" data-action="hide-chit">
+            Got it — keep it secret
+          </button>
+          <button type="button" class="btn btn-gold btn-sm hidden" id="btn-open-finale-modal" data-action="open-confirm-finale">
+            End party &amp; reveal the circle
+          </button>
+          <button type="button" class="btn btn-outline-cream btn-sm hidden" id="btn-new-room-after" data-action="open-create">
+            Create a new Surprise Circle
+          </button>
+          <p class="reveal-footnote" id="reveal-footnote">Only you can see this name.</p>
+        </div>
+
+        <!-- Aggregate progress meter (NO names!) -->
+        <section class="aggregate-card" aria-label="Aggregate reveal progress">
+          <div class="aggregate-head">
+            <span id="aggregate-label">0 of 0 participants have opened their chit</span>
+            <span id="aggregate-pct">0%</span>
+          </div>
+          <div class="aggregate-track" role="progressbar" id="aggregate-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="aggregate-fill" id="aggregate-fill"></div>
+          </div>
+          <p class="aggregate-note">Aggregate count only — names stay hidden so nobody knows who just peeked.</p>
+        </section>
+      </main>
+    </div>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- Create Room Modal -->
+    <div id="modal-create" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-create-title">
+      <div class="modal-card modal-card-wide">
+        <button type="button" class="modal-close" data-action="close-modal" aria-label="Close modal">×</button>
+        <div class="eyebrow eyebrow-ruby">LET'S SURPRISE · 2027</div>
+        <h2 id="modal-create-title">Create Your Surprise Circle</h2>
+        <p class="modal-lead">Set up your private circle and design your own named chit to drop into the glowing bowl.</p>
+
+        <div id="create-error" class="form-error hidden" role="alert"></div>
+
+        <form id="form-create" novalidate>
+          <div class="field-row">
+            <div class="field">
+              <label for="create-room-name">Circle name</label>
+              <input id="create-room-name" type="text" maxlength="60" placeholder="Midnight 2027 Crew" required />
+            </div>
+            <div class="field">
+              <label for="create-host-name">Your display name</label>
+              <input id="create-host-name" type="text" maxlength="36" placeholder="Aman" required />
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="create-target-count">Expected friends</label>
+              <input id="create-target-count" type="number" min="2" max="100" value="8" required />
+            </div>
+            <label class="checkbox-row checkbox-inline">
+              <input id="create-host-participates" type="checkbox" checked />
+              <span>Include me in the draw</span>
+            </label>
+          </div>
+          <div id="create-chit-studio-wrap" class="studio-mount"></div>
+          <button type="submit" class="btn btn-ruby btn-lg btn-full" id="btn-submit-create">
+            Create Circle &amp; drop my chit
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Join Room Modal -->
+    <div id="modal-join" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-join-title">
+      <div class="modal-card modal-card-wide">
+        <button type="button" class="modal-close" data-action="close-modal" aria-label="Close modal">×</button>
+        <div class="eyebrow eyebrow-ruby" id="modal-join-eyebrow">JOIN WITH AN INVITE CODE</div>
+        <h2 id="modal-join-title">Join &amp; make your chit</h2>
+        <p class="modal-lead" id="modal-join-lead">Enter your code and name, then customize your chit in your own style before tossing it in.</p>
+
+        <div id="join-error" class="form-error hidden" role="alert"></div>
+        <div id="join-preview-box" class="preview-box hidden"></div>
+
+        <form id="form-join" novalidate>
+          <div class="field-row">
+            <div class="field">
+              <label for="join-room-code">Room code</label>
+              <input id="join-room-code" type="text" maxlength="16" placeholder="NY27-XXXX" style="text-transform: uppercase; letter-spacing: 0.08em; font-weight: 700" required />
+            </div>
+            <div class="field">
+              <label for="join-display-name">Your display name</label>
+              <input id="join-display-name" type="text" maxlength="36" placeholder="Mia" required />
+            </div>
+          </div>
+          <div id="join-chit-studio-wrap" class="studio-mount"></div>
+          <button type="submit" class="btn btn-ruby btn-lg btn-full" id="btn-submit-join">
+            Drop my chit into the 2027 Bowl
+          </button>
+        </form>
+
+        <div class="recover-box">
+          <button type="button" class="studio-chip-btn" id="btn-toggle-recover" data-action="toggle-recover">
+            Lost your tab? Recover chit with PIN 🔑
+          </button>
+          <form id="form-recover" class="recover-form hidden" novalidate>
+            <div class="field-row" style="margin-top: 10px">
+              <div class="field" style="margin-bottom: 8px">
+                <label for="recover-name">Your display name</label>
+                <input id="recover-name" type="text" maxlength="36" placeholder="Mia" required />
+              </div>
+              <div class="field" style="margin-bottom: 8px">
+                <label for="recover-pin">4-digit Recovery PIN</label>
+                <input id="recover-pin" type="text" maxlength="4" inputmode="numeric" placeholder="4829" required />
+              </div>
+            </div>
+            <div id="recover-error" class="form-error hidden" role="alert"></div>
+            <button type="submit" class="btn btn-outline-modal btn-sm" id="btn-submit-recover">Recover my session</button>
+          </form>
+        </div>
+
+        <div id="recent-rooms-section" class="recent-rooms hidden">
+          <div class="eyebrow eyebrow-ruby">REJOIN A RECENT CIRCLE ON THIS DEVICE</div>
+          <div id="recent-rooms-list" class="recent-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit My Chit Modal (Lobby Only) -->
+    <div id="modal-my-chit" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-my-chit-title">
+      <div class="modal-card modal-card-wide">
+        <button type="button" class="modal-close" data-action="close-modal" aria-label="Close modal">×</button>
+        <div class="eyebrow eyebrow-ruby">CHIT DESIGNER</div>
+        <h2 id="modal-my-chit-title">Customize your chit</h2>
+        <p class="modal-lead">Redesign colors, font, borders, stickers, tagline, or doodle anytime before the host locks the roster.</p>
+        <div id="my-chit-error" class="form-error hidden" role="alert"></div>
+        <div id="edit-chit-studio-wrap" class="studio-mount"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline-modal" data-action="close-modal">Cancel</button>
+          <button type="button" class="btn btn-ruby" id="btn-save-my-chit" data-action="save-my-chit">
+            Save my chit
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confirm Start Draw Modal -->
+    <div id="modal-confirm-draw" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title">
+      <div class="modal-card">
+        <button type="button" class="modal-close" data-action="close-modal" aria-label="Close modal">×</button>
+        <div class="eyebrow eyebrow-ruby">FINAL ROSTER CHECK</div>
+        <h2 id="modal-confirm-title">Lock roster &amp; start draw?</h2>
+        <p class="modal-lead">
+          Once you start the draw, joining is closed permanently and every friend below will receive one unique match — never their own name.
+        </p>
+        <div id="confirm-roster-count" style="font-weight: 800; color: #56040b; font-size: 14px"></div>
+        <div id="confirm-roster-chips" class="confirm-roster-chips"></div>
+
+        <!-- Optional Exclusion Rules (Don't pair A & B) -->
+        <div class="exclusion-box" id="exclusion-box">
+          <div class="eyebrow eyebrow-ruby" style="margin-bottom: 6px">OPTIONAL: PREVENT PAIRING</div>
+          <div class="exclusion-controls">
+            <select id="exclusion-a" aria-label="First participant"></select>
+            <span style="font-weight: 800; color: var(--muted-dark)">&amp;</span>
+            <select id="exclusion-b" aria-label="Second participant"></select>
+            <button type="button" class="btn btn-outline-modal btn-sm" id="btn-add-exclusion" data-action="add-exclusion">Add rule</button>
+          </div>
+          <div id="exclusion-chips" class="exclusion-chips"></div>
+        </div>
+
+        <div id="confirm-draw-error" class="form-error hidden" role="alert"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline-modal" data-action="close-modal">Wait, go back</button>
+          <button type="button" class="btn btn-ruby" id="btn-confirm-start-draw" data-action="confirm-start-draw">
+            Lock &amp; draw now
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Invite / QR Code Modal -->
+    <div id="modal-qr" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-qr-title">
+      <div class="modal-card" style="text-align: center">
+        <button type="button" class="modal-close" data-action="close-modal" aria-label="Close modal">×</button>
+        <div class="eyebrow eyebrow-ruby">INVITE YOUR CREW</div>
+        <h2 id="modal-qr-title">Share your Surprise Circle</h2>
+        <p class="modal-lead">Scan this QR code or copy the invite link. Friends light up the rooftop live as they join!</p>
+        <div class="qr-frame" id="qr-frame">
+          <img id="qr-img" alt="QR code invite link" src="" />
+        </div>
+        <div class="share-link-box">
+          <input id="share-link-input" type="text" readonly aria-label="Room invite link" />
+          <button type="button" class="btn btn-ruby btn-sm" data-action="copy-invite">Copy</button>
+        </div>
+        <div class="modal-actions" style="justify-content: center; flex-wrap: wrap">
+          <button type="button" class="btn btn-outline-modal btn-sm" id="btn-download-story" data-action="download-story-invite">
+            Download Story PNG
+          </button>
+          <button type="button" class="btn btn-outline-modal btn-sm hidden" id="btn-native-share" data-action="native-share">
+            Share via device…
+          </button>
+          <button type="button" class="btn btn-gold btn-sm" data-action="close-modal">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit Room Modal (Host Only) -->
+    <div id="modal-edit-room" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-edit-title">
+      <div class="modal-card">
+        <button type="button" class="modal-close" data-action="close-modal" aria-label="Close modal">×</button>
+        <div class="eyebrow eyebrow-ruby">HOST SETTINGS</div>
+        <h2 id="modal-edit-title">Edit circle details</h2>
+        <p class="modal-lead">Update your circle name or expected group size before locking.</p>
+        <div id="edit-room-error" class="form-error hidden" role="alert"></div>
+        <form id="form-edit-room" novalidate>
+          <div class="field">
+            <label for="edit-room-name">Circle name</label>
+            <input id="edit-room-name" type="text" maxlength="60" required />
+          </div>
+          <div class="field">
+            <label for="edit-target-count">Expected friends</label>
+            <input id="edit-target-count" type="number" min="2" max="100" required />
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-outline-modal" data-action="close-modal">Cancel</button>
+            <button type="submit" class="btn btn-ruby">Save changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Confirm Grand Finale Reveal Modal (Host Only) -->
+    <div id="modal-confirm-finale" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-finale-title">
+      <div class="modal-card">
+        <button type="button" class="modal-close" data-action="close-modal" aria-label="Close modal">×</button>
+        <div class="eyebrow eyebrow-ruby">GRAND FINALE</div>
+        <h2 id="modal-finale-title">Reveal the full circle?</h2>
+        <p class="modal-lead">
+          Only unlock this after everyone has exchanged surprises! It reveals who picked whom in an animated 2027 ring for everyone in the room.
+        </p>
+        <div id="finale-error" class="form-error hidden" role="alert"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline-modal" data-action="close-modal">Keep it secret</button>
+          <button type="button" class="btn btn-ruby" id="btn-confirm-finale" data-action="confirm-finale">
+            Reveal the circle 🎆
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Player Game Records Modal (Local Storage) -->
+    <div id="modal-records" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-records-title">
+      <div class="modal-card modal-card-wide">
+        <button type="button" class="modal-close" data-action="close-modal" aria-label="Close modal">×</button>
+        <div class="eyebrow eyebrow-ruby">SAVED ON THIS DEVICE</div>
+        <h2 id="modal-records-title">My Game Records</h2>
+        <p class="modal-lead">
+          Your personal Surprise Circle history, revealed chits, and guess accuracy — stored privately in your browser's local storage.
+        </p>
+
+        <div class="records-stats-grid" id="records-stats-grid"></div>
+        <div class="records-list" id="records-list"></div>
+
+        <div class="modal-actions records-modal-actions">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button type="button" class="btn btn-outline-modal btn-sm" id="btn-export-records" data-action="export-records">
+              Export JSON
+            </button>
+            <button type="button" class="btn btn-outline-modal btn-sm" id="btn-clear-records" data-action="clear-records" style="color: #b80f1c">
+              Clear history
+            </button>
+          </div>
+          <button type="button" class="btn btn-ruby btn-sm" data-action="close-modal">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="/effects.js"></script>
+    <script src="/chit-studio.js"></script>
+    <script src="/scene.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>

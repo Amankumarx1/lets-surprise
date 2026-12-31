@@ -1,0 +1,16 @@
+{
+  "name": "Let's Surprise — New Year 2027",
+  "short_name": "Let's Surprise",
+  "description": "Private multiplayer New Year 2027 chit-exchange platform with custom chits, live rooftop bowl, and guaranteed zero self-matches.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#73040d",
+  "theme_color": "#9b0814",
+  "icons": [
+    {
+      "src": "/assets/gift-box-icon.webp",
+      "sizes": "192x192",
+      "type": "image/webp"
+    }
+  ]
+}
