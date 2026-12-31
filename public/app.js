@@ -1369,13 +1369,8 @@
 
     if (teaser) {
       teaser.classList.remove("hidden");
-      if (assign.has_received_note) {
-        teaser.className = "secret-note-teaser has-note";
-        teaser.textContent = "💌 Someone left a Secret 2027 Note for you! Unlocks at the Grand Finale — sender stays a mystery!";
-      } else {
-        teaser.className = "secret-note-teaser";
-        teaser.textContent = "💌 No secret note in your envelope yet — check back before the Grand Finale!";
-      }
+      teaser.className = "secret-note-teaser";
+      teaser.textContent = "💌 Secret 2027 notes stay 100% locked until every chit is open and the round ends — nobody can see who sent or opened notes early!";
     }
   }
 
@@ -1461,7 +1456,7 @@
     $("btn-new-room-after").classList.toggle("hidden", !isCompleted);
 
     const isHost = Boolean(room.me?.is_host);
-    $("btn-open-finale-modal").classList.toggle("hidden", !(isHost && !finaleUnlocked && !state.scratching && (isCompleted || revealed > 0)));
+    $("btn-open-finale-modal").classList.toggle("hidden", !(isHost && !finaleUnlocked && !state.scratching && isCompleted));
     $("btn-rematch-round2")?.classList.toggle("hidden", !isHost);
     renderGuessCard(room, assign, finaleUnlocked);
     renderSecretNotes(room, assign, finaleUnlocked);
@@ -1820,7 +1815,7 @@
         } else if (prevStatus === "lobby") {
           await loadAssignmentAndShowReveal();
         } else {
-          if ((room.notes_count ?? 0) !== prevNotesCount || Boolean(room.finale_revealed) !== prevFinale) {
+          if (Boolean(room.finale_revealed) !== prevFinale) {
             try {
               state.assignment = await apiFetch(`/api/rooms/${encodeURIComponent(code)}/me/assignment`, {}, token);
               recordAssignmentSnapshot(room, state.assignment);
@@ -1958,16 +1953,10 @@
         renderGuessCard(state.room, state.assignment, Boolean(state.room.finale_revealed || state.finale));
         break;
       case "notes_progress":
+        // Aggregate count only — never trigger a per-user /me/assignment fetch that could leak timing!
         state.room.notes_count = msg.notes_count;
         if (state.assignment) state.assignment.notes_count = msg.notes_count;
-        // Refresh private assignment flag (has_received_note) without leaking sender/text!
-        if (state.activeRoomCode && state.sessionToken && state.room.me?.is_participant) {
-          apiFetch(`/api/rooms/${encodeURIComponent(state.activeRoomCode)}/me/assignment`)
-            .then((a) => { state.assignment = a; renderReveal(); })
-            .catch(() => renderReveal());
-        } else {
-          renderReveal();
-        }
+        renderReveal();
         break;
       case "finale_notes_updated":
         state.finale = msg;

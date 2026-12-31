@@ -433,9 +433,14 @@ def test_exclusions_ready_reactions_and_grand_finale(client: TestClient):
     assert aman_rec not in ("Aman", "Mia")
     assert mia_rec not in ("Mia", "Aman")
 
-    # Grand Finale strictly 403 before host explicitly unlocks it!
+    # Grand Finale strictly 403 before host explicitly unlocks it, AND 409 while chits remain unopened!
     assert client.get(f"/api/rooms/{code}/finale", headers={"X-Session-Token": host_tok}).status_code == 403
     assert client.post(f"/api/rooms/{code}/finale", headers={"X-Session-Token": mia_tok}).status_code == 403
+    assert client.post(f"/api/rooms/{code}/finale", headers={"X-Session-Token": host_tok}).status_code == 409
+
+    # Remaining participants open their chits before the host can end the round
+    client.post(f"/api/rooms/{code}/me/reveal", headers={"X-Session-Token": kabir_tok})
+    client.post(f"/api/rooms/{code}/me/reveal", headers={"X-Session-Token": zoya_tok})
 
     # Host unlocks Grand Finale
     fin = client.post(f"/api/rooms/{code}/finale", headers={"X-Session-Token": host_tok})
@@ -634,6 +639,11 @@ def test_secret_notes_privacy_and_finale_wall(client: TestClient) -> None:
     # Draw
     assert client.post(f"/api/rooms/{code}/draw", headers={"X-Session-Token": toks["Aman"]}).status_code == 200
 
+    # Before revealing own chit, GET /me/assignment must NOT leak recipient details!
+    pre_assign = client.get(f"/api/rooms/{code}/me/assignment", headers={"X-Session-Token": toks["Aman"]}).json()
+    assert pre_assign["has_revealed"] is False
+    assert pre_assign["recipient"] is None
+
     # Cannot send a secret note before opening own chit
     assert client.post(
         f"/api/rooms/{code}/me/note",
@@ -678,14 +688,14 @@ def test_secret_notes_privacy_and_finale_wall(client: TestClient) -> None:
         json={"message": "You always bring the best energy!"},
     ).status_code == 200
 
-    # Privacy BEFORE Grand Finale: Aman's recipient sees has_received_note=True, NO text, NO sender!
+    # Privacy BEFORE Grand Finale: Aman's recipient sees NO text, NO sender, AND NO per-user has_received_note flag!
     aman_rec = assigned_to["Aman"]
     rec_assign = client.get(
         f"/api/rooms/{code}/me/assignment",
         headers={"X-Session-Token": toks[aman_rec]},
     ).json()
     assert rec_assign["notes_count"] == 2
-    assert rec_assign["has_received_note"] is True
+    assert rec_assign["has_received_note"] is False
     assert rec_assign["received_note"] is None
     assert rec_assign["received_note_from_name"] is None
     assert rec_assign["received_note_shared"] is False

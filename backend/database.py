@@ -1031,7 +1031,9 @@ class Database:
             "notes_count": notes_count,
             "my_note": my_note,
             "my_note_sent_at": my_note_sent_at,
-            "has_received_note": has_received,
+            # Strictly hide even the per-user existence of an incoming note before Grand Finale
+            # so nobody can correlate notes_progress broadcasts with who picked their chit!
+            "has_received_note": False,
             "received_note": None,
             "received_note_sent_at": None,
             "received_note_shared": False,
@@ -1098,6 +1100,7 @@ class Database:
             if row["id"] == auth["participant_id"] or row["display_name_norm"] == auth["display_name"].casefold():
                 raise RoomError(500, "Self-match detected and blocked.")
 
+            has_revealed = row["revealed_at"] is not None
             note_fields = self._assignment_note_fields(
                 conn, room, auth["participant_id"], row["secret_note"], row["note_sent_at"]
             )
@@ -1105,14 +1108,15 @@ class Database:
                 "status": room["status"],
                 "round_number": int(room["round_number"] or 1),
                 "has_assignment": True,
-                "has_revealed": row["revealed_at"] is not None,
+                "has_revealed": has_revealed,
                 "revealed_at": row["revealed_at"],
+                # Never leak the recipient payload before the player explicitly opens their chit!
                 "recipient": {
                     "id": row["id"],
                     "display_name": row["display_name"],
                     "avatar_color": row["avatar_color"],
                     "chit_style": _parse_chit_style(row["chit_style_json"]),
-                },
+                } if has_revealed else None,
                 "revealed_count": revealed,
                 "guesses_count": guesses_count,
                 "my_guess_id": auth.get("my_guess_id"),
@@ -1624,6 +1628,21 @@ class Database:
                 raise RoomError(403, "Only the room host can unlock the Grand Finale circle reveal.")
             if room["status"] == "lobby":
                 raise RoomError(409, "The draw has not started yet.")
+            counts = conn.execute(
+                """
+                SELECT
+                    (SELECT COUNT(*) FROM participants WHERE room_id = ?) AS total,
+                    (SELECT COUNT(*) FROM assignments WHERE room_id = ? AND revealed_at IS NOT NULL) AS revealed
+                """,
+                (room["id"], room["id"]),
+            ).fetchone()
+            total = int(counts["total"] or 0)
+            revealed = int(counts["revealed"] or 0)
+            if total == 0 or revealed < total:
+                raise RoomError(
+                    409,
+                    f"Everyone must open their chit before ending the round ({revealed}/{total} opened).",
+                )
             if not room["finale_revealed_at"]:
                 conn.execute(
                     "UPDATE rooms SET finale_revealed_at = ? WHERE id = ?",
