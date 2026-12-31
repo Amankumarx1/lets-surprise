@@ -33,6 +33,8 @@ from backend.models import (
     ReadyRequest,
     RecoverSessionRequest,
     RoomPreviewResponse,
+    SecretNoteRequest,
+    ShareNoteRequest,
     UpdateMyChitRequest,
     UpdateRoomRequest,
 )
@@ -389,6 +391,40 @@ def create_app(db_path=DB_PATH) -> FastAPI:
             code=norm_code,
             token=token,
             guessed_participant_id=body.guessed_participant_id,
+        )
+        await hub.broadcast(norm_code, ws_event)
+        return result
+
+    @app.post("/api/rooms/{code}/me/note")
+    async def submit_secret_note(
+        code: str,
+        body: SecretNoteRequest,
+        authorization: Optional[str] = Header(default=None),
+        x_session_token: Optional[str] = Header(default=None),
+    ):
+        norm_code = normalize_room_code(code)
+        token = _extract_token(authorization, x_session_token)
+        result, ws_event = db.submit_secret_note(
+            code=norm_code,
+            token=token,
+            message=body.message,
+        )
+        await hub.broadcast(norm_code, ws_event)
+        return result
+
+    @app.post("/api/rooms/{code}/me/note/share")
+    async def share_received_note(
+        code: str,
+        body: ShareNoteRequest,
+        authorization: Optional[str] = Header(default=None),
+        x_session_token: Optional[str] = Header(default=None),
+    ):
+        norm_code = normalize_room_code(code)
+        token = _extract_token(authorization, x_session_token)
+        result, ws_event = db.set_received_note_shared(
+            code=norm_code,
+            token=token,
+            shared=body.shared,
         )
         await hub.broadcast(norm_code, ws_event)
         return result

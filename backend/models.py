@@ -186,6 +186,28 @@ class GuessRequest(BaseModel):
     guessed_participant_id: str = Field(..., min_length=1, max_length=64)
 
 
+class SecretNoteRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=280)
+
+    @field_validator("message")
+    @classmethod
+    def validate_message(cls, v: str) -> str:
+        # Preserve intentional line breaks (collapsed to at most 2) while trimming junk whitespace.
+        lines = [" ".join(line.split()) for line in str(v).replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+        cleaned = "\n".join(lines).strip()
+        while "\n\n\n" in cleaned:
+            cleaned = cleaned.replace("\n\n\n", "\n\n")
+        if not cleaned:
+            raise ValueError("Write a short message before sealing your note.")
+        if len(cleaned) > 280:
+            raise ValueError("Secret note must be at most 280 characters.")
+        return cleaned
+
+
+class ShareNoteRequest(BaseModel):
+    shared: bool = Field(default=True)
+
+
 class RecoverSessionRequest(BaseModel):
     display_name: str = Field(..., min_length=1, max_length=36)
     recovery_pin: str = Field(..., min_length=4, max_length=6)
@@ -276,6 +298,8 @@ class RoomPreviewResponse(BaseModel):
     participant_count: int
     ready_count: int = 0
     guesses_count: int = 0
+    notes_count: int = 0
+    shared_notes_count: int = 0
     target_count: int
     revealed_count: int
     can_join: bool
@@ -324,7 +348,17 @@ class AssignmentResponse(BaseModel):
     recipient: Optional[RecipientInfo] = None
     revealed_count: int
     guesses_count: int = 0
+    notes_count: int = 0
     my_guess_id: Optional[str] = None
+    my_note: Optional[str] = None
+    my_note_sent_at: Optional[str] = None
+    has_received_note: bool = False
+    received_note: Optional[str] = None
+    received_note_sent_at: Optional[str] = None
+    received_note_shared: bool = False
+    received_note_from_name: Optional[str] = None
+    received_note_from_avatar_style: Optional[str] = None
+    received_note_from_avatar_seed: Optional[str] = None
     total_participants: int
     finale_revealed: bool = False
 
@@ -352,6 +386,21 @@ class FinalePairing(BaseModel):
     receiver: FinaleParticipantRef
 
 
+class FinaleNoteEntry(BaseModel):
+    receiver_id: str
+    receiver_name: str
+    receiver_avatar_style: Optional[str] = None
+    receiver_avatar_seed: Optional[str] = None
+    giver_id: str
+    giver_name: str
+    giver_avatar_style: Optional[str] = None
+    giver_avatar_seed: Optional[str] = None
+    has_note: bool = False
+    shared: bool = False
+    shared_at: Optional[str] = None
+    message: Optional[str] = None
+
+
 class FinaleResponse(BaseModel):
     code: str
     round_number: int = 1
@@ -359,3 +408,6 @@ class FinaleResponse(BaseModel):
     pairings: list[FinalePairing]
     guesses: list[FinaleGuessResult] = Field(default_factory=list)
     winners: list[str] = Field(default_factory=list)
+    notes: list[FinaleNoteEntry] = Field(default_factory=list)
+    notes_count: int = 0
+    shared_notes_count: int = 0

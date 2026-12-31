@@ -29,6 +29,7 @@
     chitOpen: false,
     scratching: false,
     scratchDone: false,
+    receivedNoteOpen: false,
     finale: null,
     ws: null,
     wsPingTimer: null,
@@ -128,6 +129,11 @@
       patch.myGuessId = assign.my_guess_id;
       const gName = (room.participants || []).find((p) => p.id === assign.my_guess_id)?.display_name;
       if (gName) patch.myGuessName = gName;
+    }
+    if (assign.my_note) patch.myNoteSent = assign.my_note;
+    if (assign.received_note) {
+      patch.receivedNote = assign.received_note;
+      patch.receivedNoteFrom = assign.received_note_from_name || "Secret Friend";
     }
     upsertGameRecord(room, patch);
   }
@@ -286,6 +292,13 @@
         chips.appendChild(gChip);
       }
       card.appendChild(chips);
+
+      if (rec.receivedNote) {
+        const noteBox = document.createElement("div");
+        noteBox.className = "record-note-box";
+        noteBox.textContent = `💌 “${rec.receivedNote}” — ${rec.receivedNoteFrom || "Secret Friend"}`;
+        card.appendChild(noteBox);
+      }
 
       if (Array.isArray(rec.pairings) && rec.pairings.length > 0) {
         const pWrap = document.createElement("div");
@@ -1170,6 +1183,250 @@
       : `Pick who you think got you · ${gCount} of ${total} friends have guessed.`;
   }
 
+  function renderFinaleNotesWall(finaleData) {
+    const wrap = $("finale-notes-wall-wrap");
+    const wall = $("finale-notes-wall");
+    const counter = $("finale-notes-counter");
+    if (!wrap || !wall) return;
+    const notes = Array.isArray(finaleData?.notes) ? finaleData.notes : [];
+    if (notes.length === 0) {
+      wrap.classList.add("hidden");
+      return;
+    }
+    wrap.classList.remove("hidden");
+    const withNotes = notes.filter((n) => n.has_note).length;
+    const sharedCount = notes.filter((n) => n.shared && n.message).length;
+    if (counter) {
+      counter.textContent = withNotes > 0 ? `${sharedCount} of ${withNotes} shown` : "No notes yet";
+    }
+    wall.replaceChildren();
+    notes.forEach((n) => {
+      if (n.shared && n.message) {
+        const card = document.createElement("article");
+        card.className = "wall-note-card";
+        const head = document.createElement("div");
+        head.className = "wall-note-head";
+        const av = document.createElement("img");
+        av.alt = "";
+        av.src = StudioAPI.avatarUrlFor(n.receiver_name, {
+          avatar_style: n.receiver_avatar_style || "3d-arjun",
+          avatar_seed: n.receiver_avatar_seed || "",
+        });
+        const label = document.createElement("strong");
+        label.textContent = `For ${n.receiver_name}`;
+        head.append(av, label);
+        const quote = document.createElement("blockquote");
+        quote.className = "wall-note-quote";
+        quote.textContent = `“${n.message}”`;
+        const from = document.createElement("div");
+        from.className = "wall-note-from";
+        from.textContent = `— From ${n.giver_name}`;
+        card.append(head, quote, from);
+        wall.appendChild(card);
+      } else {
+        const ph = document.createElement("div");
+        ph.className = "wall-note-placeholder";
+        ph.textContent = n.has_note
+          ? `💌 ${n.receiver_name} hasn't shown their note yet…`
+          : `· ${n.receiver_name} — no note left this round`;
+        wall.appendChild(ph);
+      }
+    });
+  }
+
+  function renderSecretNotes(room, assign, finaleUnlocked) {
+    const aggNotes = $("aggregate-notes-label");
+    const total = assign?.total_participants ?? room.participant_count ?? 0;
+    const notesCount = assign?.notes_count ?? room.notes_count ?? 0;
+    if (aggNotes) {
+      if (finaleUnlocked && state.finale) {
+        const shown = state.finale.shared_notes_count ?? 0;
+        const written = state.finale.notes_count ?? notesCount;
+        aggNotes.textContent = `💌 ${shown} of ${written} secret notes shown on the Circle Wall`;
+      } else {
+        aggNotes.textContent = `💌 ${notesCount} of ${total} secret notes sealed`;
+      }
+    }
+
+    const sendCard = $("secret-note-send-card");
+    const teaser = $("secret-note-teaser");
+    const recvSection = $("received-note-section");
+    const isPart = Boolean(room.me?.is_participant);
+
+    if (!isPart || state.scratching) {
+      sendCard?.classList.add("hidden");
+      teaser?.classList.add("hidden");
+      recvSection?.classList.add("hidden");
+      return;
+    }
+
+    if (finaleUnlocked) {
+      sendCard?.classList.add("hidden");
+      teaser?.classList.add("hidden");
+      if (!recvSection) return;
+      recvSection.classList.remove("hidden");
+
+      const sealedBox = $("received-note-sealed");
+      const openBox = $("received-note-opened");
+      const emptyBox = $("received-note-empty");
+      if (!assign?.has_received_note || !assign?.received_note) {
+        sealedBox?.classList.add("hidden");
+        openBox?.classList.add("hidden");
+        emptyBox?.classList.remove("hidden");
+        return;
+      }
+      emptyBox?.classList.add("hidden");
+      if (assign.received_note_shared) state.receivedNoteOpen = true;
+
+      if (!state.receivedNoteOpen) {
+        sealedBox?.classList.remove("hidden");
+        openBox?.classList.add("hidden");
+        return;
+      }
+      sealedBox?.classList.add("hidden");
+      openBox?.classList.remove("hidden");
+      const textEl = $("received-note-text");
+      if (textEl) textEl.textContent = `“${assign.received_note}”`;
+      const fromEl = $("received-note-from");
+      if (fromEl) {
+        fromEl.replaceChildren();
+        const av = document.createElement("img");
+        av.alt = "";
+        av.src = StudioAPI.avatarUrlFor(assign.received_note_from_name || "Friend", {
+          avatar_style: assign.received_note_from_avatar_style || "3d-arjun",
+          avatar_seed: assign.received_note_from_avatar_seed || "",
+        });
+        const span = document.createElement("span");
+        span.textContent = `From ${assign.received_note_from_name || "your 2027 match"}`;
+        fromEl.append(av, span);
+      }
+      const shareBtn = $("btn-share-my-note");
+      if (shareBtn) {
+        const isShared = Boolean(assign.received_note_shared);
+        shareBtn.textContent = isShared ? "✓ Shown on Circle Wall (Hide)" : "Show my message to everyone 📣";
+        shareBtn.className = isShared ? "btn btn-outline-modal btn-sm" : "btn btn-ruby btn-sm";
+      }
+      return;
+    }
+
+    recvSection?.classList.add("hidden");
+    if (!assign?.has_revealed) {
+      sendCard?.classList.add("hidden");
+      teaser?.classList.add("hidden");
+      return;
+    }
+
+    if (sendCard) {
+      sendCard.classList.remove("hidden");
+      const recName = assign.recipient?.display_name || "your match";
+      const titleEl = $("secret-note-send-title");
+      const subEl = $("secret-note-send-sub");
+      const bodyEl = $("secret-note-compose-body");
+      const statusEl = $("secret-note-send-status");
+      const inputEl = $("secret-note-input");
+      const countEl = $("secret-note-char-count");
+      const sendBtn = $("btn-send-secret-note");
+
+      if (state.chitOpen && assign.recipient) {
+        if (titleEl) titleEl.textContent = `Leave a secret 2027 note for ${recName}`;
+        if (subEl) subEl.textContent = `${recName} won't know who sent it — it unlocks at the Grand Finale!`;
+        bodyEl?.classList.remove("hidden");
+        const seedKey = `${room.code}:${room.round_number || 1}`;
+        if (inputEl && inputEl.dataset.seedKey !== seedKey && document.activeElement !== inputEl) {
+          inputEl.value = assign.my_note || "";
+          inputEl.dataset.seedKey = seedKey;
+          if (countEl) countEl.textContent = `${inputEl.value.length} / 280`;
+        }
+        if (sendBtn) sendBtn.textContent = assign.my_note ? "Update sealed note 💌" : "Seal & send note 💌";
+      } else {
+        if (titleEl) titleEl.textContent = assign.my_note ? "Your secret note is sealed!" : "Want to leave a secret note?";
+        if (subEl) subEl.textContent = "Tap 'Peek at my chit again' above to write or edit your message privately.";
+        bodyEl?.classList.add("hidden");
+      }
+
+      if (statusEl) {
+        if (assign.my_note) {
+          statusEl.textContent = state.chitOpen
+            ? `✓ Sealed inside ${recName}'s mystery envelope — edit anytime before Grand Finale!`
+            : "✓ Sealed inside your match's mystery envelope — zero spoilers!";
+          statusEl.classList.remove("hidden");
+        } else {
+          statusEl.classList.add("hidden");
+        }
+      }
+    }
+
+    if (teaser) {
+      teaser.classList.remove("hidden");
+      if (assign.has_received_note) {
+        teaser.className = "secret-note-teaser has-note";
+        teaser.textContent = "💌 Someone left a Secret 2027 Note for you! Unlocks at the Grand Finale — sender stays a mystery!";
+      } else {
+        teaser.className = "secret-note-teaser";
+        teaser.textContent = "💌 No secret note in your envelope yet — check back before the Grand Finale!";
+      }
+    }
+  }
+
+  function downloadNotePng() {
+    const assign = state.assignment;
+    if (!assign?.received_note) return;
+    const W = 1080, H = 1080;
+    const canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, "#7c0610");
+    bg.addColorStop(1, "#3b0208");
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 6; ctx.strokeRect(42, 42, W - 84, H - 84);
+
+    // Cream letter card inside
+    ctx.fillStyle = "#fff8ea";
+    ctx.beginPath();
+    ctx.roundRect(108, 220, W - 216, 620, 32);
+    ctx.fill();
+    ctx.strokeStyle = "#d99622"; ctx.lineWidth = 5; ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffe8a3";
+    ctx.font = '800 30px "Inter", sans-serif';
+    ctx.fillText("LET'S SURPRISE · SECRET 2027 NOTE", W / 2, 132);
+    ctx.fillStyle = "#f5b63b";
+    ctx.font = '700 24px "Inter", sans-serif';
+    ctx.fillText(`For ${state.room?.me?.display_name || "You"} · ${state.room?.name || ""}`, W / 2, 178);
+
+    // Wrap message text neatly
+    ctx.fillStyle = "#3a0d14";
+    ctx.font = 'italic 700 44px "Fraunces", Georgia, serif';
+    const words = `“${assign.received_note}”`.split(/\s+/);
+    const lines = [];
+    let cur = "";
+    words.forEach((w) => {
+      const test = cur ? `${cur} ${w}` : w;
+      if (ctx.measureText(test).width > 740 && cur) { lines.push(cur); cur = w; }
+      else cur = test;
+    });
+    if (cur) lines.push(cur);
+    const lineH = 58;
+    const startY = 500 - ((lines.length - 1) * lineH) / 2;
+    lines.slice(0, 7).forEach((line, i) => ctx.fillText(line, W / 2, startY + i * lineH));
+
+    ctx.fillStyle = "#8a0c16";
+    ctx.font = '800 30px "Inter", sans-serif';
+    ctx.fillText(`— From ${assign.received_note_from_name || "your 2027 match"}`, W / 2, 770);
+
+    ctx.fillStyle = "#ffd166";
+    ctx.font = '700 24px "Inter", sans-serif';
+    ctx.fillText("Happy New Year 2027 ✨", W / 2, 946);
+
+    const a = document.createElement("a");
+    a.download = `lets-surprise-note-${(state.room?.code || "2027").toLowerCase()}.png`;
+    a.href = canvas.toDataURL("image/png");
+    a.click();
+    showToast("Secret note keepsake PNG saved!", { avatar: "💌", color: "#FFD166" });
+  }
+
   /* ---------------- Render Reveal & Completed ---------------- */
   function renderReveal() {
     const room = state.room;
@@ -1196,10 +1453,12 @@
     $("btn-open-finale-modal").classList.toggle("hidden", !(isHost && !finaleUnlocked && !state.scratching && (isCompleted || revealed > 0)));
     $("btn-rematch-round2")?.classList.toggle("hidden", !isHost);
     renderGuessCard(room, assign, finaleUnlocked);
+    renderSecretNotes(room, assign, finaleUnlocked);
 
     if (finaleUnlocked && state.finale) {
       $("finale-circle-section").classList.remove("hidden");
       renderFinaleRing(state.finale);
+      renderFinaleNotesWall(state.finale);
     } else {
       $("finale-circle-section").classList.add("hidden");
     }
@@ -1312,6 +1571,7 @@
     state.sessionToken = saved?.token || null;
     state.chitOpen = false;
     state.scratching = false;
+    state.receivedNoteOpen = false;
     state.assignment = null;
     state.finale = null;
     navigateTo(`/room/${encodeURIComponent(code)}`);
@@ -1379,11 +1639,15 @@
       try {
         const room = await apiFetch(`/api/rooms/${encodeURIComponent(code)}`, {}, token);
         const prevStatus = state.room?.status;
+        const prevNotesCount = state.room?.notes_count ?? 0;
+        const prevSharedCount = state.room?.shared_notes_count ?? 0;
+        const prevFinale = Boolean(state.room?.finale_revealed);
         state.room = room;
         if (room.status === "lobby") {
           if (prevStatus && prevStatus !== "lobby") {
             state.chitOpen = false;
             state.scratching = false;
+            state.receivedNoteOpen = false;
             state.assignment = null;
             state.finale = null;
             showView("view-room");
@@ -1392,8 +1656,17 @@
         } else if (prevStatus === "lobby") {
           await loadAssignmentAndShowReveal();
         } else {
-          if (room.finale_revealed && !state.finale) {
-            try { state.finale = await apiFetch(`/api/rooms/${encodeURIComponent(code)}/finale`, {}, token); } catch { /* ignore */ }
+          if ((room.notes_count ?? 0) !== prevNotesCount || Boolean(room.finale_revealed) !== prevFinale) {
+            try {
+              state.assignment = await apiFetch(`/api/rooms/${encodeURIComponent(code)}/me/assignment`, {}, token);
+              recordAssignmentSnapshot(room, state.assignment);
+            } catch { /* ignore */ }
+          }
+          if (room.finale_revealed && (!state.finale || (room.shared_notes_count ?? 0) !== prevSharedCount)) {
+            try {
+              state.finale = await apiFetch(`/api/rooms/${encodeURIComponent(code)}/finale`, {}, token);
+              recordFinaleSnapshot(room, state.finale);
+            } catch { /* ignore */ }
           }
           renderReveal();
         }
@@ -1516,9 +1789,31 @@
         if (state.assignment) state.assignment.guesses_count = msg.guesses_count;
         renderGuessCard(state.room, state.assignment, Boolean(state.room.finale_revealed || state.finale));
         break;
+      case "notes_progress":
+        state.room.notes_count = msg.notes_count;
+        if (state.assignment) state.assignment.notes_count = msg.notes_count;
+        // Refresh private assignment flag (has_received_note) without leaking sender/text!
+        if (state.activeRoomCode && state.sessionToken && state.room.me?.is_participant) {
+          apiFetch(`/api/rooms/${encodeURIComponent(state.activeRoomCode)}/me/assignment`)
+            .then((a) => { state.assignment = a; renderReveal(); })
+            .catch(() => renderReveal());
+        } else {
+          renderReveal();
+        }
+        break;
+      case "finale_notes_updated":
+        state.finale = msg;
+        state.room.shared_notes_count = msg.shared_notes_count ?? state.room.shared_notes_count;
+        renderReveal();
+        if (msg.shared && msg.receiver_name && msg.receiver_id !== state.room.me?.participant_id) {
+          showToast(`${msg.receiver_name} just showed their secret 2027 note! 💌`, { avatar: "💌", color: "#FFD166" });
+          confetti.burst({ x: 0.5, y: 0.45, count: 32 });
+        }
+        break;
       case "rematch_started":
         state.chitOpen = false;
         state.scratching = false;
+        state.receivedNoteOpen = false;
         state.assignment = null;
         state.finale = null;
         state.room.status = "lobby";
@@ -1526,6 +1821,8 @@
         state.room.revealed_count = 0;
         state.room.ready_count = 0;
         state.room.guesses_count = 0;
+        state.room.notes_count = 0;
+        state.room.shared_notes_count = 0;
         state.room.finale_revealed = false;
         if (state.room.participants) {
           state.room.participants = state.room.participants.map((p) => ({ ...p, is_ready: false }));
@@ -1589,11 +1886,21 @@
         state.room.finale_revealed = true;
         state.finale = msg;
         recordFinaleSnapshot(state.room, msg);
-        renderReveal();
+        if (state.activeRoomCode && state.sessionToken && state.room.me?.is_participant) {
+          apiFetch(`/api/rooms/${encodeURIComponent(state.activeRoomCode)}/me/assignment`)
+            .then((a) => {
+              state.assignment = a;
+              recordAssignmentSnapshot(state.room, a);
+              renderReveal();
+            })
+            .catch(() => renderReveal());
+        } else {
+          renderReveal();
+        }
         confetti.playRevealEffect("fireworks");
         sound.playCelebration();
-        showToast("Grand Finale! The full 2027 circle is revealed!", { avatar: "✨", color: "#FFD166", duration: 5500 });
-        setTimeout(() => $("finale-circle-section")?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+        showToast("Grand Finale! The full 2027 circle & secret notes are unlocked!", { avatar: "✨", color: "#FFD166", duration: 5500 });
+        setTimeout(() => ($("received-note-section")?.classList.contains("hidden") ? $("finale-circle-section") : $("received-note-section"))?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
         break;
     }
   }
@@ -1809,11 +2116,17 @@
       state.finale = data;
       state.room.finale_revealed = true;
       recordFinaleSnapshot(state.room, data);
+      if (state.room.me?.is_participant) {
+        try {
+          state.assignment = await apiFetch(`/api/rooms/${encodeURIComponent(state.room.code)}/me/assignment`);
+          recordAssignmentSnapshot(state.room, state.assignment);
+        } catch { /* ignore */ }
+      }
       closeAllModals();
       renderReveal();
       confetti.playRevealEffect("fireworks");
       sound.playCelebration();
-      setTimeout(() => $("finale-circle-section")?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+      setTimeout(() => ($("received-note-section")?.classList.contains("hidden") ? $("finale-circle-section") : $("received-note-section"))?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
     } catch (err) {
       $("finale-error").textContent = err.message;
       $("finale-error").classList.remove("hidden");
@@ -1902,6 +2215,80 @@
     }
   }
 
+  async function handleSendSecretNote() {
+    if (!state.room) return;
+    const input = $("secret-note-input");
+    const btn = $("btn-send-secret-note");
+    const msg = (input?.value || "").trim();
+    if (!msg) {
+      showToast("Write a short message first before sealing your note!", { variant: "error" });
+      input?.focus();
+      return;
+    }
+    if (btn) btn.disabled = true;
+    try {
+      const res = await apiFetch(`/api/rooms/${encodeURIComponent(state.room.code)}/me/note`, {
+        method: "POST",
+        body: JSON.stringify({ message: msg }),
+      });
+      if (state.assignment) {
+        state.assignment.my_note = res.my_note;
+        state.assignment.my_note_sent_at = res.my_note_sent_at;
+        state.assignment.notes_count = res.notes_count;
+      }
+      state.room.notes_count = res.notes_count;
+      recordAssignmentSnapshot(state.room, state.assignment);
+      renderReveal();
+      sound.playChitDrop();
+      confetti.burst({ x: 0.5, y: 0.5, count: 28 });
+      showToast("Secret note sealed! It stays hidden until Grand Finale 💌", { avatar: "💌", color: "#FFD166" });
+    } catch (err) {
+      showToast(err.message, { variant: "error" });
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function handleOpenReceivedNote() {
+    sound.unlock();
+    state.receivedNoteOpen = true;
+    sound.playPaperUnwrap();
+    confetti.playRevealEffect("gold_rain");
+    renderReveal();
+  }
+
+  async function handleToggleShareNote() {
+    if (!state.room || !state.assignment?.received_note) return;
+    const btn = $("btn-share-my-note");
+    if (btn) btn.disabled = true;
+    const nextShared = !Boolean(state.assignment.received_note_shared);
+    try {
+      const res = await apiFetch(`/api/rooms/${encodeURIComponent(state.room.code)}/me/note/share`, {
+        method: "POST",
+        body: JSON.stringify({ shared: nextShared }),
+      });
+      state.assignment.received_note_shared = Boolean(res.shared);
+      if (res.finale) {
+        state.finale = res.finale;
+        state.room.shared_notes_count = res.finale.shared_notes_count ?? 0;
+        recordFinaleSnapshot(state.room, res.finale);
+      }
+      renderReveal();
+      if (res.shared) {
+        confetti.burst({ x: 0.5, y: 0.48, count: 38 });
+        sound.playPop();
+        showToast("Your secret note is now shining on the Circle Wall! 📣", { avatar: "💌", color: "#FFD166" });
+        setTimeout(() => $("finale-notes-wall-wrap")?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+      } else {
+        showToast("Removed your note from the Circle Wall.", { duration: 2000 });
+      }
+    } catch (err) {
+      showToast(err.message, { variant: "error" });
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
   async function handleRematch() {
     if (!state.room || !window.confirm("Start Round 2 with this exact crew and a fresh draw?")) return;
     try {
@@ -1969,6 +2356,18 @@
       sendWsEvent({ type: "say", text: sayBtn.dataset.say });
       return;
     }
+    const tplBtn = e.target.closest("[data-note-tpl]");
+    if (tplBtn) {
+      const inp = $("secret-note-input");
+      if (inp) {
+        inp.value = tplBtn.dataset.noteTpl;
+        inp.dataset.seedKey = `${state.room?.code || ""}:${state.room?.round_number || 1}`;
+        const cnt = $("secret-note-char-count");
+        if (cnt) cnt.textContent = `${inp.value.length} / 280`;
+        inp.focus();
+      }
+      return;
+    }
     const trigger = e.target.closest("[data-action]");
     if (!trigger) {
       if (e.target.classList.contains("modal-backdrop")) closeAllModals();
@@ -1997,6 +2396,10 @@
       }
       case "download-story-invite": downloadStoryInvitePng(); break;
       case "save-finale-png": downloadFinalePng(); break;
+      case "save-note-png": downloadNotePng(); break;
+      case "send-secret-note": handleSendSecretNote(); break;
+      case "open-received-note": handleOpenReceivedNote(); break;
+      case "toggle-share-note": handleToggleShareNote(); break;
       case "submit-guess": handleSubmitGuess(); break;
       case "start-rematch": handleRematch(); break;
       case "toggle-recover": $("form-recover").classList.toggle("hidden"); break;
@@ -2031,6 +2434,11 @@
   $("join-room-code").addEventListener("input", (e) => {
     e.target.value = e.target.value.toUpperCase();
     fetchJoinPreview(e.target.value);
+  });
+  $("secret-note-input")?.addEventListener("input", (e) => {
+    e.target.dataset.seedKey = `${state.room?.code || ""}:${state.room?.round_number || 1}`;
+    const cnt = $("secret-note-char-count");
+    if (cnt) cnt.textContent = `${e.target.value.length} / 280`;
   });
   $("form-create").addEventListener("submit", handleCreateSubmit);
   $("form-join").addEventListener("submit", handleJoinSubmit);

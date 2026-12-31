@@ -164,6 +164,9 @@ class Database:
                     room_id TEXT NOT NULL,
                     giver_id TEXT NOT NULL,
                     receiver_id TEXT NOT NULL,
+                    secret_note TEXT,
+                    note_sent_at TEXT,
+                    note_shared_at TEXT,
                     created_at TEXT NOT NULL,
                     revealed_at TEXT,
                     PRIMARY KEY (room_id, giver_id),
@@ -211,6 +214,16 @@ class Database:
                 conn.execute("ALTER TABLE rooms ADD COLUMN finale_revealed_at TEXT")
             if "round_number" not in r_cols:
                 conn.execute("ALTER TABLE rooms ADD COLUMN round_number INTEGER NOT NULL DEFAULT 1")
+            a_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(assignments)").fetchall()
+            }
+            if "secret_note" not in a_cols:
+                conn.execute("ALTER TABLE assignments ADD COLUMN secret_note TEXT")
+            if "note_sent_at" not in a_cols:
+                conn.execute("ALTER TABLE assignments ADD COLUMN note_sent_at TEXT")
+            if "note_shared_at" not in a_cols:
+                conn.execute("ALTER TABLE assignments ADD COLUMN note_shared_at TEXT")
         finally:
             conn.close()
 
@@ -264,13 +277,17 @@ class Database:
                 (SELECT COUNT(*) FROM participants WHERE room_id = ?) AS participant_count,
                 (SELECT COUNT(*) FROM participants WHERE room_id = ? AND is_ready = 1) AS ready_count,
                 (SELECT COUNT(*) FROM participants WHERE room_id = ? AND guess_giver_id IS NOT NULL) AS guesses_count,
+                (SELECT COUNT(*) FROM assignments WHERE room_id = ? AND secret_note IS NOT NULL) AS notes_count,
+                (SELECT COUNT(*) FROM assignments WHERE room_id = ? AND note_shared_at IS NOT NULL) AS shared_notes_count,
                 (SELECT COUNT(*) FROM assignments WHERE room_id = ? AND revealed_at IS NOT NULL) AS revealed_count
             """,
-            (room["id"], room["id"], room["id"], room["id"]),
+            (room["id"], room["id"], room["id"], room["id"], room["id"], room["id"]),
         ).fetchone()
         participant_count = int(counts["participant_count"])
         ready_count = int(counts["ready_count"])
         guesses_count = int(counts["guesses_count"])
+        notes_count = int(counts["notes_count"])
+        shared_notes_count = int(counts["shared_notes_count"])
         revealed_count = int(counts["revealed_count"])
         finale_at = room["finale_revealed_at"]
 
@@ -282,6 +299,8 @@ class Database:
             "participant_count": participant_count,
             "ready_count": ready_count,
             "guesses_count": guesses_count,
+            "notes_count": notes_count,
+            "shared_notes_count": shared_notes_count if finale_at else 0,
             "target_count": max(int(room["target_count"]), participant_count),
             "revealed_count": revealed_count,
             "can_join": room["status"] == "lobby" and participant_count < MAX_PARTICIPANTS,
@@ -955,6 +974,54 @@ class Database:
             }
             return payload, ws_event
 
+    def _assignment_note_fields(
+        self, conn: sqlite3.Connection, room: sqlite3.Row, participant_id: str, my_note: Optional[str], my_note_sent_at: Optional[str]
+    ) -> dict[str, Any]:
+        notes_count = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM assignments WHERE room_id = ? AND secret_note IS NOT NULL",
+                (room["id"],),
+            ).fetchone()[0]
+        )
+        recv_row = conn.execute(
+            """
+            SELECT a.secret_note, a.note_sent_at, a.note_shared_at,
+                   g.display_name AS g_name, g.chit_style_json AS g_style
+            FROM assignments a
+            JOIN participants g ON g.id = a.giver_id
+            WHERE a.room_id = ? AND a.receiver_id = ?
+            """,
+            (room["id"], participant_id),
+        ).fetchone()
+        has_received = bool(recv_row and recv_row["secret_note"])
+        finale_open = room["finale_revealed_at"] is not None
+        if finale_open and has_received and recv_row is not None:
+            g_style = _parse_chit_style(recv_row["g_style"]) or {}
+            return {
+                "notes_count": notes_count,
+                "my_note": my_note,
+                "my_note_sent_at": my_note_sent_at,
+                "has_received_note": True,
+                "received_note": recv_row["secret_note"],
+                "received_note_sent_at": recv_row["note_sent_at"],
+                "received_note_shared": recv_row["note_shared_at"] is not None,
+                "received_note_from_name": recv_row["g_name"],
+                "received_note_from_avatar_style": g_style.get("avatar_style"),
+                "received_note_from_avatar_seed": g_style.get("avatar_seed"),
+            }
+        return {
+            "notes_count": notes_count,
+            "my_note": my_note,
+            "my_note_sent_at": my_note_sent_at,
+            "has_received_note": has_received,
+            "received_note": None,
+            "received_note_sent_at": None,
+            "received_note_shared": False,
+            "received_note_from_name": None,
+            "received_note_from_avatar_style": None,
+            "received_note_from_avatar_seed": None,
+        }
+
     def get_my_assignment(self, *, code: str, token: Optional[str]) -> dict[str, Any]:
         norm_code = normalize_room_code(code)
         with self.transaction(immediate=False) as conn:
@@ -972,13 +1039,15 @@ class Database:
                 SELECT
                     (SELECT COUNT(*) FROM participants WHERE room_id = ?) AS total,
                     (SELECT COUNT(*) FROM participants WHERE room_id = ? AND guess_giver_id IS NOT NULL) AS guesses,
-                    (SELECT COUNT(*) FROM assignments WHERE room_id = ? AND revealed_at IS NOT NULL) AS revealed
+                    (SELECT COUNT(*) FROM assignments WHERE room_id = ? AND revealed_at IS NOT NULL) AS revealed,
+                    (SELECT COUNT(*) FROM assignments WHERE room_id = ? AND secret_note IS NOT NULL) AS notes_count
                 """,
-                (room["id"], room["id"], room["id"]),
+                (room["id"], room["id"], room["id"], room["id"]),
             ).fetchone()
             total = int(counts["total"])
             guesses_count = int(counts["guesses"])
             revealed = int(counts["revealed"])
+            notes_count = int(counts["notes_count"])
 
             if not auth["is_participant"] or room["status"] == "lobby":
                 return {
@@ -990,6 +1059,7 @@ class Database:
                     "recipient": None,
                     "revealed_count": revealed,
                     "guesses_count": guesses_count,
+                    "notes_count": notes_count,
                     "my_guess_id": auth.get("my_guess_id"),
                     "total_participants": total,
                     "finale_revealed": room["finale_revealed_at"] is not None,
@@ -997,7 +1067,8 @@ class Database:
 
             row = conn.execute(
                 """
-                SELECT a.revealed_at, p.id, p.display_name, p.display_name_norm, p.avatar_color, p.chit_style_json
+                SELECT a.revealed_at, a.secret_note, a.note_sent_at,
+                       p.id, p.display_name, p.display_name_norm, p.avatar_color, p.chit_style_json
                 FROM assignments a
                 JOIN participants p ON p.id = a.receiver_id
                 WHERE a.room_id = ? AND a.giver_id = ?
@@ -1009,6 +1080,9 @@ class Database:
             if row["id"] == auth["participant_id"] or row["display_name_norm"] == auth["display_name"].casefold():
                 raise RoomError(500, "Self-match detected and blocked.")
 
+            note_fields = self._assignment_note_fields(
+                conn, room, auth["participant_id"], row["secret_note"], row["note_sent_at"]
+            )
             return {
                 "status": room["status"],
                 "round_number": int(room["round_number"] or 1),
@@ -1026,6 +1100,7 @@ class Database:
                 "my_guess_id": auth.get("my_guess_id"),
                 "total_participants": total,
                 "finale_revealed": room["finale_revealed_at"] is not None,
+                **note_fields,
             }
 
     def reveal_my_assignment(
@@ -1049,7 +1124,8 @@ class Database:
 
             row = conn.execute(
                 """
-                SELECT a.revealed_at, p.id, p.display_name, p.display_name_norm, p.avatar_color, p.chit_style_json
+                SELECT a.revealed_at, a.secret_note, a.note_sent_at,
+                       p.id, p.display_name, p.display_name_norm, p.avatar_color, p.chit_style_json
                 FROM assignments a
                 JOIN participants p ON p.id = a.receiver_id
                 WHERE a.room_id = ? AND a.giver_id = ?
@@ -1094,6 +1170,9 @@ class Database:
                     (now, room["id"]),
                 )
 
+            note_fields = self._assignment_note_fields(
+                conn, room, auth["participant_id"], row["secret_note"], row["note_sent_at"]
+            )
             result = {
                 "status": new_status,
                 "round_number": int(room["round_number"] or 1),
@@ -1111,6 +1190,7 @@ class Database:
                 "my_guess_id": auth.get("my_guess_id"),
                 "total_participants": total,
                 "finale_revealed": room["finale_revealed_at"] is not None,
+                **note_fields,
             }
 
             # Strictly aggregate events: NO names, NO participant IDs, NO hints!
@@ -1141,6 +1221,7 @@ class Database:
         rows = conn.execute(
             """
             SELECT
+                a.secret_note, a.note_sent_at, a.note_shared_at,
                 g.id AS g_id, g.display_name AS g_name, g.avatar_color AS g_color, g.chit_style_json AS g_style,
                 r.id AS r_id, r.display_name AS r_name, r.avatar_color AS r_color, r.chit_style_json AS r_style
             FROM assignments a
@@ -1168,6 +1249,34 @@ class Database:
             }
             for row in rows
         }
+        notes: list[dict[str, Any]] = []
+        notes_count = 0
+        shared_notes_count = 0
+        for row in rows:
+            has_note = bool(row["secret_note"])
+            is_shared = bool(has_note and row["note_shared_at"])
+            if has_note:
+                notes_count += 1
+            if is_shared:
+                shared_notes_count += 1
+            g_st = _parse_chit_style(row["g_style"]) or {}
+            r_st = _parse_chit_style(row["r_style"]) or {}
+            notes.append({
+                "receiver_id": row["r_id"],
+                "receiver_name": row["r_name"],
+                "receiver_avatar_style": r_st.get("avatar_style"),
+                "receiver_avatar_seed": r_st.get("avatar_seed"),
+                "giver_id": row["g_id"],
+                "giver_name": row["g_name"],
+                "giver_avatar_style": g_st.get("avatar_style"),
+                "giver_avatar_seed": g_st.get("avatar_seed"),
+                "has_note": has_note,
+                "shared": is_shared,
+                "shared_at": row["note_shared_at"] if is_shared else None,
+                # Strictly only expose message text on the shared wall after the recipient opts to show it!
+                "message": row["secret_note"] if is_shared else None,
+            })
+        notes.sort(key=lambda x: (0 if x["shared"] else 1, x["shared_at"] or "", x["receiver_name"].casefold()))
         actual_giver_by_receiver = {row["r_id"]: (row["g_id"], row["g_name"]) for row in rows}
         ordered: list[dict[str, Any]] = []
         visited: set[str] = set()
@@ -1209,7 +1318,118 @@ class Database:
             "pairings": ordered,
             "guesses": guesses,
             "winners": winners,
+            "notes": notes,
+            "notes_count": notes_count,
+            "shared_notes_count": shared_notes_count,
         }
+
+    def submit_secret_note(
+        self,
+        *,
+        code: str,
+        token: Optional[str],
+        message: str,
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        norm_code = normalize_room_code(code)
+        now = utc_now_iso()
+        with self.transaction(immediate=True) as conn:
+            room = conn.execute("SELECT * FROM rooms WHERE code = ?", (norm_code,)).fetchone()
+            if room is None:
+                raise RoomError(404, f"Room {norm_code} not found.")
+            auth = self._resolve_auth(conn, room, token)
+            if not auth or not auth["is_participant"] or not auth["participant_id"]:
+                raise RoomError(403, "Only participating members can send a secret note.")
+            if room["status"] == "lobby":
+                raise RoomError(409, "Wait for the draw to start before sending a secret note.")
+            if room["finale_revealed_at"]:
+                raise RoomError(409, "Secret notes are locked — the Grand Finale is already revealed!")
+
+            row = conn.execute(
+                "SELECT revealed_at FROM assignments WHERE room_id = ? AND giver_id = ?",
+                (room["id"], auth["participant_id"]),
+            ).fetchone()
+            if row is None:
+                raise RoomError(404, "No assignment found for your session.")
+            if row["revealed_at"] is None:
+                raise RoomError(409, "Open your chit first before sending a secret note.")
+
+            conn.execute(
+                """
+                UPDATE assignments
+                SET secret_note = ?, note_sent_at = ?
+                WHERE room_id = ? AND giver_id = ?
+                """,
+                (message, now, room["id"], auth["participant_id"]),
+            )
+            counts = conn.execute(
+                """
+                SELECT
+                    (SELECT COUNT(*) FROM participants WHERE room_id = ?) AS total,
+                    (SELECT COUNT(*) FROM assignments WHERE room_id = ? AND secret_note IS NOT NULL) AS notes_count
+                """,
+                (room["id"], room["id"]),
+            ).fetchone()
+            total = int(counts["total"] or 0)
+            notes_count = int(counts["notes_count"] or 0)
+            # Strictly aggregate count only — zero sender/recipient identity leaked!
+            ws_event = {
+                "type": "notes_progress",
+                "notes_count": notes_count,
+                "total_participants": total,
+            }
+            return {
+                "ok": True,
+                "my_note": message,
+                "my_note_sent_at": now,
+                "notes_count": notes_count,
+                "total_participants": total,
+            }, ws_event
+
+    def set_received_note_shared(
+        self,
+        *,
+        code: str,
+        token: Optional[str],
+        shared: bool,
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        norm_code = normalize_room_code(code)
+        now = utc_now_iso()
+        with self.transaction(immediate=True) as conn:
+            room = conn.execute("SELECT * FROM rooms WHERE code = ?", (norm_code,)).fetchone()
+            if room is None:
+                raise RoomError(404, f"Room {norm_code} not found.")
+            auth = self._resolve_auth(conn, room, token)
+            if not auth or not auth["is_participant"] or not auth["participant_id"]:
+                raise RoomError(403, "Only participating members can share their received note.")
+            if not room["finale_revealed_at"]:
+                raise RoomError(403, "Notes unlock when the host reveals the Grand Finale.")
+
+            row = conn.execute(
+                "SELECT secret_note FROM assignments WHERE room_id = ? AND receiver_id = ?",
+                (room["id"], auth["participant_id"]),
+            ).fetchone()
+            if row is None or not row["secret_note"]:
+                raise RoomError(404, "No secret note has been left for you in this round.")
+
+            shared_at = now if shared else None
+            conn.execute(
+                "UPDATE assignments SET note_shared_at = ? WHERE room_id = ? AND receiver_id = ?",
+                (shared_at, room["id"], auth["participant_id"]),
+            )
+            payload = self._build_finale_payload(conn, room)
+            ws_event = {
+                "type": "finale_notes_updated",
+                "receiver_id": auth["participant_id"],
+                "receiver_name": auth["display_name"],
+                "shared": shared,
+                **payload,
+            }
+            return {
+                "ok": True,
+                "shared": shared,
+                "shared_at": shared_at,
+                "finale": payload,
+            }, ws_event
 
     def submit_guess(
         self,

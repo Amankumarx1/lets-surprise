@@ -562,6 +562,40 @@
           <div id="custom-reveal-mount"></div>
         </div>
 
+        <!-- Secret 2027 Note Composer (send mystery message to the person whose chit you opened!) -->
+        <section id="secret-note-send-card" class="secret-note-card hidden" aria-label="Send a secret 2027 note">
+          <div class="reveal-eyebrow" style="margin-bottom: 6px">SECRET 2027 NOTE</div>
+          <h3 id="secret-note-send-title">Send a mystery note to your match</h3>
+          <p class="secret-note-sub" id="secret-note-send-sub">
+            They won't know who sent it — it stays sealed until the Grand Finale!
+          </p>
+          <div id="secret-note-compose-body">
+            <div class="note-quick-chips" role="group" aria-label="Quick message ideas">
+              <button type="button" class="note-chip" data-note-tpl="Can't wait for 2027 with you! 🥂">Cheers to 2027 🥂</button>
+              <button type="button" class="note-chip" data-note-tpl="You always bring the best vibes! ✨">Best vibes ✨</button>
+              <button type="button" class="note-chip" data-note-tpl="A big surprise is heading your way! 🎁">Big surprise 🎁</button>
+              <button type="button" class="note-chip" data-note-tpl="Guess who picked your chit 😉">Guess who 😉</button>
+            </div>
+            <textarea
+              id="secret-note-input"
+              class="secret-note-input"
+              rows="3"
+              maxlength="280"
+              placeholder="Write a heartfelt, funny, or mysterious New Year 2027 message…"
+            ></textarea>
+            <div class="secret-note-actions">
+              <span class="note-char-count" id="secret-note-char-count">0 / 280</span>
+              <button type="button" class="btn btn-gold btn-sm" id="btn-send-secret-note" data-action="send-secret-note">
+                Seal &amp; send note 💌
+              </button>
+            </div>
+          </div>
+          <p class="secret-note-status hidden" id="secret-note-send-status"></p>
+        </section>
+
+        <!-- Mystery Incoming Note Teaser (before Grand Finale — zero sender/text leaks!) -->
+        <div id="secret-note-teaser" class="secret-note-teaser hidden" role="status"></div>
+
         <!-- Guess Who Picked You Mini-Game (locked at Grand Finale) -->
         <section id="guess-section" class="guess-card hidden" aria-label="Guess who picked your chit">
           <div class="reveal-eyebrow" style="margin-bottom: 6px">BONUS MINI-GAME</div>
@@ -573,11 +607,47 @@
           </div>
         </section>
 
+        <!-- Grand Finale: My Received Secret Note Unwrap + Show to Circle -->
+        <section id="received-note-section" class="received-note-card hidden" aria-label="Your received secret 2027 note">
+          <div class="reveal-eyebrow" style="margin-bottom: 8px">YOUR SECRET 2027 NOTE</div>
+          <div id="received-note-sealed" class="received-note-sealed">
+            <div class="received-envelope-icon" aria-hidden="true">💌</div>
+            <h3 id="received-note-sealed-title">A mystery message is waiting for you!</h3>
+            <p id="received-note-sealed-sub">Tap to unwrap your secret note — then choose to show it to the whole circle.</p>
+            <button type="button" class="btn btn-gold" id="btn-open-received-note" data-action="open-received-note">
+              Open my secret note 💌
+            </button>
+          </div>
+          <div id="received-note-opened" class="received-note-letter hidden">
+            <div class="letter-stamp" aria-hidden="true">2027</div>
+            <blockquote id="received-note-text" class="received-note-quote"></blockquote>
+            <div class="received-note-from" id="received-note-from"></div>
+            <div class="received-note-actions">
+              <button type="button" class="btn btn-ruby btn-sm" id="btn-share-my-note" data-action="toggle-share-note">
+                Show my message to everyone 📣
+              </button>
+              <button type="button" class="btn btn-outline-modal btn-sm" id="btn-save-note-png" data-action="save-note-png">
+                Save Note PNG
+              </button>
+            </div>
+          </div>
+          <p id="received-note-empty" class="secret-note-sub hidden" style="margin: 0">
+            No secret note was left for you this round — see everyone's notes below!
+          </p>
+        </section>
+
         <!-- Grand Finale Circle Ring (only shown after host ends the party!) -->
         <section id="finale-circle-section" class="finale-section hidden" aria-label="Grand Finale Surprise Circle">
           <div class="reveal-eyebrow" style="margin-bottom: 10px">GRAND FINALE · THE 2027 SURPRISE RING</div>
           <div id="finale-winners-banner" class="finale-winners hidden"></div>
           <div id="finale-ring-mount" class="finale-ring-mount"></div>
+          <div id="finale-notes-wall-wrap" class="finale-notes-wall-wrap hidden">
+            <div class="notes-wall-head">
+              <div class="reveal-eyebrow" style="margin: 0">2027 SECRET NOTES WALL</div>
+              <span id="finale-notes-counter" class="notes-wall-count">0 shown</span>
+            </div>
+            <div id="finale-notes-wall" class="finale-notes-wall"></div>
+          </div>
           <div style="margin-top: 14px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap">
             <button type="button" class="btn btn-outline-cream btn-sm" id="btn-save-finale-png" data-action="save-finale-png">
               Save Finale PNG
@@ -622,6 +692,7 @@
           <div class="aggregate-track" role="progressbar" id="aggregate-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
             <div class="aggregate-fill" id="aggregate-fill"></div>
           </div>
+          <p class="aggregate-notes-sub" id="aggregate-notes-label">💌 0 of 0 secret notes sealed</p>
           <p class="aggregate-note">Aggregate count only — names stay hidden so nobody knows who just peeked.</p>
         </section>
       </main>

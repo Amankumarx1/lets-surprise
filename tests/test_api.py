@@ -618,3 +618,136 @@ def test_v3_recovery_pin_guess_game_speech_and_rematch(client: TestClient):
     assert body["participant_count"] == 3
     assert body["guesses_count"] == 0
     assert body["finale_revealed"] is False
+
+
+def test_secret_notes_privacy_and_finale_wall(client: TestClient) -> None:
+    created = client.post(
+        "/api/rooms",
+        json={"room_name": "Notes Crew", "host_name": "Aman", "target_count": 3, "host_participates": True},
+    ).json()
+    code = created["room"]["code"]
+    toks = {"Aman": created["session"]["token"]}
+    for name in ("Mia", "Kabir"):
+        j = client.post(f"/api/rooms/{code}/join", json={"display_name": name}).json()
+        toks[name] = j["session"]["token"]
+
+    # Draw
+    assert client.post(f"/api/rooms/{code}/draw", headers={"X-Session-Token": toks["Aman"]}).status_code == 200
+
+    # Cannot send a secret note before opening own chit
+    assert client.post(
+        f"/api/rooms/{code}/me/note",
+        headers={"X-Session-Token": toks["Aman"]},
+        json={"message": "Too early!"},
+    ).status_code == 409
+
+    # Reveal all 3 chits & map who got whom
+    assigned_to: dict[str, str] = {}
+    for name, tok in toks.items():
+        rev = client.post(f"/api/rooms/{code}/me/reveal", headers={"X-Session-Token": tok}).json()
+        assigned_to[name] = rev["recipient"]["display_name"]
+
+    # Validation: blank and >280 chars rejected
+    assert client.post(
+        f"/api/rooms/{code}/me/note",
+        headers={"X-Session-Token": toks["Aman"]},
+        json={"message": "   \n  "},
+    ).status_code == 422
+    assert client.post(
+        f"/api/rooms/{code}/me/note",
+        headers={"X-Session-Token": toks["Aman"]},
+        json={"message": "x" * 281},
+    ).status_code == 422
+
+    # Aman writes a note and then updates it; Mia writes a note too
+    r1 = client.post(
+        f"/api/rooms/{code}/me/note",
+        headers={"X-Session-Token": toks["Aman"]},
+        json={"message": "First draft"},
+    )
+    assert r1.status_code == 200 and r1.json()["notes_count"] == 1
+    r2 = client.post(
+        f"/api/rooms/{code}/me/note",
+        headers={"X-Session-Token": toks["Aman"]},
+        json={"message": "Happy 2027! Big laughs ahead."},
+    )
+    assert r2.status_code == 200 and r2.json()["notes_count"] == 1
+    assert client.post(
+        f"/api/rooms/{code}/me/note",
+        headers={"X-Session-Token": toks["Mia"]},
+        json={"message": "You always bring the best energy!"},
+    ).status_code == 200
+
+    # Privacy BEFORE Grand Finale: Aman's recipient sees has_received_note=True, NO text, NO sender!
+    aman_rec = assigned_to["Aman"]
+    rec_assign = client.get(
+        f"/api/rooms/{code}/me/assignment",
+        headers={"X-Session-Token": toks[aman_rec]},
+    ).json()
+    assert rec_assign["notes_count"] == 2
+    assert rec_assign["has_received_note"] is True
+    assert rec_assign["received_note"] is None
+    assert rec_assign["received_note_from_name"] is None
+    assert rec_assign["received_note_shared"] is False
+
+    # Cannot share before Grand Finale
+    assert client.post(
+        f"/api/rooms/{code}/me/note/share",
+        headers={"X-Session-Token": toks[aman_rec]},
+        json={"shared": True},
+    ).status_code == 403
+
+    # Unlock Grand Finale
+    fin = client.post(f"/api/rooms/{code}/finale", headers={"X-Session-Token": toks["Aman"]}).json()
+    assert fin["notes_count"] == 2
+    assert fin["shared_notes_count"] == 0
+    # Unshared notes must NOT expose message text on the shared wall yet!
+    assert all(n["message"] is None for n in fin["notes"])
+
+    # Sending/editing notes is locked after Grand Finale
+    assert client.post(
+        f"/api/rooms/{code}/me/note",
+        headers={"X-Session-Token": toks["Kabir"]},
+        json={"message": "Late note"},
+    ).status_code == 409
+
+    # Recipient privately sees their received note + sender after Grand Finale
+    rec_after = client.get(
+        f"/api/rooms/{code}/me/assignment",
+        headers={"X-Session-Token": toks[aman_rec]},
+    ).json()
+    assert rec_after["received_note"] == "Happy 2027! Big laughs ahead."
+    assert rec_after["received_note_from_name"] == "Aman"
+    assert rec_after["received_note_shared"] is False
+
+    # Recipient taps "Show my message to everyone"
+    sh = client.post(
+        f"/api/rooms/{code}/me/note/share",
+        headers={"X-Session-Token": toks[aman_rec]},
+        json={"shared": True},
+    )
+    assert sh.status_code == 200
+    fin_after = sh.json()["finale"]
+    assert fin_after["shared_notes_count"] == 1
+    shown = [n for n in fin_after["notes"] if n["shared"]]
+    assert len(shown) == 1
+    assert shown[0]["receiver_name"] == aman_rec
+    assert shown[0]["giver_name"] == "Aman"
+    assert shown[0]["message"] == "Happy 2027! Big laughs ahead."
+    hidden = [n for n in fin_after["notes"] if not n["shared"]]
+    assert all(n["message"] is None for n in hidden)
+
+    # Unsharing hides it again
+    unsh = client.post(
+        f"/api/rooms/{code}/me/note/share",
+        headers={"X-Session-Token": toks[aman_rec]},
+        json={"shared": False},
+    ).json()
+    assert unsh["shared"] is False
+    assert unsh["finale"]["shared_notes_count"] == 0
+    assert all(n["message"] is None for n in unsh["finale"]["notes"])
+
+    # Round 2 rematch wipes all notes cleanly
+    rm = client.post(f"/api/rooms/{code}/rematch", headers={"X-Session-Token": toks["Aman"]}).json()
+    assert rm["notes_count"] == 0
+    assert rm["shared_notes_count"] == 0
