@@ -71,9 +71,23 @@ create table if not exists public.activity_events (
     created_at timestamptz not null default now()
 );
 
+create table if not exists public.chat_messages (
+    id bigint generated always as identity primary key,
+    room_id uuid not null references public.rooms(id) on delete cascade,
+    participant_id uuid references public.participants(id) on delete set null,
+    display_name text not null,
+    avatar_color text not null,
+    avatar_style text,
+    avatar_seed text,
+    is_host boolean not null default false,
+    message text not null check (char_length(message) between 1 and 240),
+    created_at timestamptz not null default now()
+);
+
 create index if not exists idx_rooms_code on public.rooms(code);
 create index if not exists idx_participants_room on public.participants(room_id, joined_at);
 create index if not exists idx_activity_room on public.activity_events(room_id, id desc);
+create index if not exists idx_chat_room on public.chat_messages(room_id, id desc);
 
 -- Security: enable RLS with zero public access so tokens & full assignment maps
 -- can never be queried directly from the browser using the anon key.
@@ -82,6 +96,7 @@ alter table public.participants enable row level security;
 alter table public.assignments enable row level security;
 alter table public.exclusions enable row level security;
 alter table public.activity_events enable row level security;
+alter table public.chat_messages enable row level security;
 
 -- Optional: publish only safe tables (NOT assignments!) for Supabase Realtime.
 -- alter publication supabase_realtime add table public.activity_events;

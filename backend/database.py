@@ -188,9 +188,24 @@ class Database:
                     FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
                 );
 
+                CREATE TABLE IF NOT EXISTS chat_messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    room_id TEXT NOT NULL,
+                    participant_id TEXT,
+                    display_name TEXT NOT NULL,
+                    avatar_color TEXT NOT NULL,
+                    avatar_style TEXT,
+                    avatar_seed TEXT,
+                    is_host INTEGER NOT NULL DEFAULT 0,
+                    message TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_rooms_code ON rooms(code);
                 CREATE INDEX IF NOT EXISTS idx_participants_room ON participants(room_id, joined_at);
                 CREATE INDEX IF NOT EXISTS idx_activity_room ON activity_events(room_id, id DESC);
+                CREATE INDEX IF NOT EXISTS idx_chat_room ON chat_messages(room_id, id DESC);
                 """
             )
             # Idempotent schema upgrades for existing local databases.
@@ -279,9 +294,10 @@ class Database:
                 (SELECT COUNT(*) FROM participants WHERE room_id = ? AND guess_giver_id IS NOT NULL) AS guesses_count,
                 (SELECT COUNT(*) FROM assignments WHERE room_id = ? AND secret_note IS NOT NULL) AS notes_count,
                 (SELECT COUNT(*) FROM assignments WHERE room_id = ? AND note_shared_at IS NOT NULL) AS shared_notes_count,
-                (SELECT COUNT(*) FROM assignments WHERE room_id = ? AND revealed_at IS NOT NULL) AS revealed_count
+                (SELECT COUNT(*) FROM assignments WHERE room_id = ? AND revealed_at IS NOT NULL) AS revealed_count,
+                (SELECT COUNT(*) FROM chat_messages WHERE room_id = ?) AS chat_count
             """,
-            (room["id"], room["id"], room["id"], room["id"], room["id"], room["id"]),
+            (room["id"], room["id"], room["id"], room["id"], room["id"], room["id"], room["id"]),
         ).fetchone()
         participant_count = int(counts["participant_count"])
         ready_count = int(counts["ready_count"])
@@ -289,6 +305,7 @@ class Database:
         notes_count = int(counts["notes_count"])
         shared_notes_count = int(counts["shared_notes_count"])
         revealed_count = int(counts["revealed_count"])
+        chat_count = int(counts["chat_count"])
         finale_at = room["finale_revealed_at"]
 
         payload: dict[str, Any] = {
@@ -301,6 +318,7 @@ class Database:
             "guesses_count": guesses_count,
             "notes_count": notes_count,
             "shared_notes_count": shared_notes_count if finale_at else 0,
+            "chat_count": chat_count,
             "target_count": max(int(room["target_count"]), participant_count),
             "revealed_count": revealed_count,
             "can_join": room["status"] == "lobby" and participant_count < MAX_PARTICIPANTS,
@@ -1628,3 +1646,133 @@ class Database:
             if not room["finale_revealed_at"]:
                 raise RoomError(403, "The Grand Finale circle has not been revealed by the host yet.")
             return self._build_finale_payload(conn, room)
+
+    def get_chat_messages(
+        self,
+        *,
+        code: str,
+        token: Optional[str],
+        after_id: int = 0,
+        limit: int = 80,
+    ) -> dict[str, Any]:
+        norm_code = normalize_room_code(code)
+        safe_after = max(0, int(after_id or 0))
+        safe_limit = max(1, min(120, int(limit or 80)))
+        with self.transaction(immediate=False) as conn:
+            room = conn.execute("SELECT * FROM rooms WHERE code = ?", (norm_code,)).fetchone()
+            if room is None:
+                raise RoomError(404, f"Room {norm_code} not found.")
+            auth = self._resolve_auth(conn, room, token)
+            if not auth:
+                raise RoomError(401, "Valid room session token required.")
+            if safe_after > 0:
+                rows = conn.execute(
+                    """
+                    SELECT id, participant_id, display_name, avatar_color, avatar_style,
+                           avatar_seed, is_host, message, created_at
+                    FROM chat_messages
+                    WHERE room_id = ? AND id > ?
+                    ORDER BY id ASC
+                    LIMIT ?
+                    """,
+                    (room["id"], safe_after, safe_limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT id, participant_id, display_name, avatar_color, avatar_style,
+                           avatar_seed, is_host, message, created_at
+                    FROM (
+                        SELECT id, participant_id, display_name, avatar_color, avatar_style,
+                               avatar_seed, is_host, message, created_at
+                        FROM chat_messages
+                        WHERE room_id = ?
+                        ORDER BY id DESC
+                        LIMIT ?
+                    ) sub
+                    ORDER BY id ASC
+                    """,
+                    (room["id"], safe_limit),
+                ).fetchall()
+            messages = [
+                {
+                    "id": int(r["id"]),
+                    "participant_id": r["participant_id"],
+                    "display_name": r["display_name"],
+                    "avatar_color": r["avatar_color"],
+                    "avatar_style": r["avatar_style"],
+                    "avatar_seed": r["avatar_seed"],
+                    "is_host": bool(r["is_host"]),
+                    "message": r["message"],
+                    "created_at": r["created_at"],
+                }
+                for r in rows
+            ]
+            total = int(
+                conn.execute(
+                    "SELECT COUNT(*) FROM chat_messages WHERE room_id = ?", (room["id"],)
+                ).fetchone()[0]
+            )
+            return {"messages": messages, "chat_count": total}
+
+    def post_chat_message(
+        self,
+        *,
+        code: str,
+        token: Optional[str],
+        message: str,
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        norm_code = normalize_room_code(code)
+        now = utc_now_iso()
+        with self.transaction(immediate=True) as conn:
+            room = conn.execute("SELECT * FROM rooms WHERE code = ?", (norm_code,)).fetchone()
+            if room is None:
+                raise RoomError(404, f"Room {norm_code} not found.")
+            auth = self._resolve_auth(conn, room, token)
+            if not auth:
+                raise RoomError(401, "Valid room session token required.")
+            st = auth.get("chit_style") or {}
+            avatar_style = st.get("avatar_style") or "3d-arjun"
+            avatar_seed = st.get("avatar_seed") or ""
+            cur = conn.execute(
+                """
+                INSERT INTO chat_messages (
+                    room_id, participant_id, display_name, avatar_color,
+                    avatar_style, avatar_seed, is_host, message, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    room["id"],
+                    auth.get("participant_id"),
+                    auth["display_name"],
+                    auth["avatar_color"],
+                    avatar_style,
+                    avatar_seed,
+                    1 if auth["is_host"] else 0,
+                    message,
+                    now,
+                ),
+            )
+            msg_id = int(cur.lastrowid)
+            chat_count = int(
+                conn.execute(
+                    "SELECT COUNT(*) FROM chat_messages WHERE room_id = ?", (room["id"],)
+                ).fetchone()[0]
+            )
+            msg_payload = {
+                "id": msg_id,
+                "participant_id": auth.get("participant_id"),
+                "display_name": auth["display_name"],
+                "avatar_color": auth["avatar_color"],
+                "avatar_style": avatar_style,
+                "avatar_seed": avatar_seed,
+                "is_host": bool(auth["is_host"]),
+                "message": message,
+                "created_at": now,
+            }
+            ws_event = {
+                "type": "chat_message",
+                "chat": msg_payload,
+                "chat_count": chat_count,
+            }
+            return {"ok": True, "chat": msg_payload, "chat_count": chat_count}, ws_event

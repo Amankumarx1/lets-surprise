@@ -409,6 +409,7 @@
                 <button type="button" class="react-btn" data-react="✨" title="Sparkle">✨</button>
                 <button type="button" class="react-btn" data-react="😂" title="Laugh">😂</button>
                 <button type="button" class="react-btn react-firework" data-action="launch-firework" title="Launch fireworks for everyone">🎆 Fireworks</button>
+                <button type="button" class="react-btn" data-action="toggle-chat" title="Open live room chat">💬</button>
               </div>
               <!-- 1-Tap Character Speech Bubbles -->
               <div class="speech-dock" role="toolbar" aria-label="Quick rooftop chat bubbles">
@@ -942,6 +943,57 @@
         </div>
       </div>
     </div>
+
+    <!-- Floating In-Room Chat Toggle & Drawer (visible in lobby & reveal views) -->
+    <button
+      type="button"
+      id="chat-fab"
+      class="chat-fab hidden"
+      data-action="toggle-chat"
+      aria-expanded="false"
+      aria-controls="room-chat-drawer"
+      title="Open room chat"
+    >
+      <span aria-hidden="true">💬</span>
+      <span class="chat-fab-label">Chat</span>
+      <span id="chat-unread-badge" class="chat-unread-badge hidden">0</span>
+    </button>
+
+    <aside
+      id="room-chat-drawer"
+      class="chat-drawer hidden"
+      role="dialog"
+      aria-label="In-room chat"
+    >
+      <div class="chat-drawer-head">
+        <div>
+          <strong>💬 Circle Chat</strong>
+          <span id="chat-room-sub">Keep your chit a secret!</span>
+        </div>
+        <button type="button" class="chat-close-btn" data-action="close-chat" aria-label="Close chat">×</button>
+      </div>
+      <div id="chat-messages-list" class="chat-messages-list" aria-live="polite">
+        <div class="chat-empty">Say hi to your 2027 crew! Keep your chit a secret 😉</div>
+      </div>
+      <div class="chat-quick-bar" aria-label="Quick reaction sounds">
+        <button type="button" class="chat-react-mini" data-react="🎉" title="Party horn reaction">🎉</button>
+        <button type="button" class="chat-react-mini" data-react="🔥" title="Fire reaction">🔥</button>
+        <button type="button" class="chat-react-mini" data-react="🥂" title="Cheers clink reaction">🥂</button>
+        <button type="button" class="chat-react-mini" data-react="✨" title="Sparkle reaction">✨</button>
+        <button type="button" class="chat-react-mini" data-react="😂" title="Laugh reaction">😂</button>
+        <button type="button" class="chat-react-mini" data-action="launch-firework" title="Fireworks">🎆</button>
+      </div>
+      <form id="form-chat" class="chat-form" autocomplete="off">
+        <input
+          type="text"
+          id="chat-input"
+          maxlength="240"
+          placeholder="Message the circle…"
+          aria-label="Type a chat message"
+        />
+        <button type="submit" class="btn btn-gold btn-sm" id="btn-send-chat">Send</button>
+      </form>
+    </aside>
 
     <script src="/effects.js"></script>
     <script src="/chit-studio.js"></script>

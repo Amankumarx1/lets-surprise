@@ -30,6 +30,10 @@
     scratching: false,
     scratchDone: false,
     receivedNoteOpen: false,
+    chatOpen: false,
+    chatMessages: [],
+    chatLastId: 0,
+    chatUnread: 0,
     finale: null,
     ws: null,
     wsPingTimer: null,
@@ -454,6 +458,13 @@
     ["view-landing", "view-room", "view-reveal"].forEach((id) => {
       $(id).classList.toggle("hidden", id !== viewId);
     });
+    const inRoomView = viewId === "view-room" || viewId === "view-reveal";
+    $("chat-fab")?.classList.toggle("hidden", !inRoomView);
+    if (!inRoomView) {
+      state.chatOpen = false;
+      $("room-chat-drawer")?.classList.add("hidden");
+      $("chat-fab")?.setAttribute("aria-expanded", "false");
+    }
     if (viewId === "view-landing") {
       sparklesReveal.stop();
       sparklesLanding.start();
@@ -1563,6 +1574,153 @@
     step();
   }
 
+  /* ---------------- In-Room Chat Drawer & Realtime Sync ---------------- */
+  function syncChatUnreadBadge() {
+    const badge = $("chat-unread-badge");
+    if (!badge) return;
+    badge.textContent = state.chatUnread > 99 ? "99+" : String(state.chatUnread);
+    badge.classList.toggle("hidden", state.chatUnread <= 0);
+  }
+
+  function formatChatTime(iso) {
+    if (!iso) return "";
+    try {
+      return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    } catch { return ""; }
+  }
+
+  function renderChatMessages({ scroll = false } = {}) {
+    const list = $("chat-messages-list");
+    const sub = $("chat-room-sub");
+    if (sub && state.room) {
+      sub.textContent = `${state.room.code} · Keep your chit a secret!`;
+    }
+    if (!list) return;
+    list.replaceChildren();
+    if (!state.chatMessages.length) {
+      const empty = document.createElement("div");
+      empty.className = "chat-empty";
+      empty.textContent = "Say hi to your 2027 crew! Keep your chit a secret 😉";
+      list.appendChild(empty);
+      return;
+    }
+    const myId = state.room?.me?.participant_id || null;
+    const myName = state.room?.me?.display_name || "";
+    state.chatMessages.forEach((m) => {
+      const isMine = (myId && m.participant_id === myId) || (!m.participant_id && m.display_name === myName);
+      const row = document.createElement("div");
+      row.className = `chat-msg${isMine ? " is-mine" : ""}`;
+      const av = document.createElement("img");
+      av.className = "chat-msg-avatar";
+      av.alt = "";
+      av.src = StudioAPI.avatarUrlFor(m.display_name, {
+        avatar_style: m.avatar_style || "3d-arjun",
+        avatar_seed: m.avatar_seed || "",
+      });
+      const bubble = document.createElement("div");
+      bubble.className = "chat-msg-bubble";
+      const meta = document.createElement("div");
+      meta.className = "chat-msg-meta";
+      const nameSpan = document.createElement("span");
+      nameSpan.textContent = `${m.display_name}${m.is_host ? " ★" : ""}`;
+      const timeSpan = document.createElement("span");
+      timeSpan.className = "chat-msg-time";
+      timeSpan.textContent = formatChatTime(m.created_at);
+      meta.append(nameSpan, timeSpan);
+      const textDiv = document.createElement("div");
+      textDiv.textContent = m.message;
+      bubble.append(meta, textDiv);
+      row.append(av, bubble);
+      list.appendChild(row);
+    });
+    if (scroll) list.scrollTop = list.scrollHeight;
+  }
+
+  function appendChatMessage(msg, { playSound = true, showBubble = true } = {}) {
+    if (!msg || typeof msg.id !== "number") return;
+    if (state.chatMessages.some((m) => m.id === msg.id)) return;
+    state.chatMessages.push(msg);
+    if (msg.id > state.chatLastId) state.chatLastId = msg.id;
+    const isMine = state.room?.me?.participant_id && msg.participant_id === state.room.me.participant_id;
+    if (!state.chatOpen && !isMine) {
+      state.chatUnread += 1;
+      syncChatUnreadBadge();
+    }
+    if (playSound && !isMine) sound.playChatPop();
+    if (showBubble && msg.participant_id && msg.message.length <= 42) {
+      rooftopScene?.showSpeechBubble?.(msg.participant_id, msg.message);
+    }
+    renderChatMessages({ scroll: state.chatOpen });
+  }
+
+  async function loadChatMessages(code, { incremental = false } = {}) {
+    if (!code || !state.sessionToken) return;
+    try {
+      const after = incremental ? state.chatLastId : 0;
+      const data = await apiFetch(`/api/rooms/${encodeURIComponent(code)}/chat?after_id=${after}`);
+      const msgs = Array.isArray(data?.messages) ? data.messages : [];
+      if (!incremental) {
+        state.chatMessages = msgs;
+        state.chatLastId = msgs.reduce((mx, m) => Math.max(mx, m.id || 0), 0);
+        renderChatMessages({ scroll: state.chatOpen });
+      } else if (msgs.length) {
+        msgs.forEach((m) => appendChatMessage(m, { playSound: true, showBubble: true }));
+      }
+    } catch { /* ignore transient chat fetch errors */ }
+  }
+
+  function resetChatState() {
+    state.chatMessages = [];
+    state.chatLastId = 0;
+    state.chatUnread = 0;
+    syncChatUnreadBadge();
+    renderChatMessages();
+  }
+
+  function toggleChatDrawer(forceState) {
+    const drawer = $("room-chat-drawer");
+    const fab = $("chat-fab");
+    if (!drawer) return;
+    const next = typeof forceState === "boolean" ? forceState : !state.chatOpen;
+    state.chatOpen = next;
+    drawer.classList.toggle("hidden", !next);
+    fab?.setAttribute("aria-expanded", next ? "true" : "false");
+    if (next) {
+      sound.unlock();
+      state.chatUnread = 0;
+      syncChatUnreadBadge();
+      renderChatMessages({ scroll: true });
+      setTimeout(() => $("chat-input")?.focus(), 40);
+    }
+  }
+
+  async function handleChatSubmit(e) {
+    e.preventDefault();
+    if (!state.room || !state.sessionToken) return;
+    const input = $("chat-input");
+    const btn = $("btn-send-chat");
+    const text = (input?.value || "").trim();
+    if (!text) return;
+    if (btn) btn.disabled = true;
+    try {
+      sound.unlock();
+      const res = await apiFetch(`/api/rooms/${encodeURIComponent(state.room.code)}/chat`, {
+        method: "POST",
+        body: JSON.stringify({ message: text }),
+      });
+      if (input) input.value = "";
+      if (res?.chat) {
+        appendChatMessage(res.chat, { playSound: false, showBubble: true });
+        sound.playChatPop();
+      }
+    } catch (err) {
+      showToast(err.message || "Could not send message.", { variant: "error" });
+    } finally {
+      if (btn) btn.disabled = false;
+      input?.focus();
+    }
+  }
+
   /* ---------------- Room Lifecycle & WebSocket ---------------- */
   async function enterRoom(rawCode) {
     const code = rawCode.trim().toUpperCase();
@@ -1572,6 +1730,7 @@
     state.chitOpen = false;
     state.scratching = false;
     state.receivedNoteOpen = false;
+    resetChatState();
     state.assignment = null;
     state.finale = null;
     navigateTo(`/room/${encodeURIComponent(code)}`);
@@ -1598,6 +1757,7 @@
       } else {
         await loadAssignmentAndShowReveal();
       }
+      loadChatMessages(room.code, { incremental: false });
     } catch (err) {
       showToast(err.message || "Could not open circle.", { variant: "error" });
       goHome();
@@ -1641,8 +1801,12 @@
         const prevStatus = state.room?.status;
         const prevNotesCount = state.room?.notes_count ?? 0;
         const prevSharedCount = state.room?.shared_notes_count ?? 0;
+        const prevChatCount = state.room?.chat_count ?? state.chatMessages.length;
         const prevFinale = Boolean(state.room?.finale_revealed);
         state.room = room;
+        if ((room.chat_count ?? 0) > prevChatCount) {
+          loadChatMessages(code, { incremental: true });
+        }
         if (room.status === "lobby") {
           if (prevStatus && prevStatus !== "lobby") {
             state.chitOpen = false;
@@ -1772,13 +1936,17 @@
       }
       case "reaction":
         spawnFloatingReaction(msg.emoji, msg.sender_name);
-        sound.playPop();
+        sound.playReaction(msg.emoji);
         break;
       case "firework":
         confetti.playRevealEffect("fireworks");
         rooftopScene?.launchFireworks?.(3);
-        sound.playPop();
+        sound.playReaction("firework");
         spawnFloatingReaction("🎆", msg.sender_name);
+        break;
+      case "chat_message":
+        if (msg.chat) appendChatMessage(msg.chat, { playSound: true, showBubble: true });
+        if (state.room && typeof msg.chat_count === "number") state.room.chat_count = msg.chat_count;
         break;
       case "speech":
         rooftopScene?.showSpeechBubble?.(msg.participant_id, msg.text);
@@ -1934,6 +2102,7 @@
       upsertGameRecord(data.room);
       closeAllModals(false);
       navigateTo(`/room/${encodeURIComponent(data.room.code)}`);
+      resetChatState();
       connectWs(data.room.code, data.session.token);
       showView("view-room");
       renderLobby(true);
@@ -1969,7 +2138,9 @@
       upsertGameRecord(data.room);
       closeAllModals(false);
       navigateTo(`/room/${encodeURIComponent(data.room.code)}`);
+      resetChatState();
       connectWs(data.room.code, data.session.token);
+      loadChatMessages(data.room.code, { incremental: false });
       showView("view-room");
       renderLobby(true);
       confetti.burst({ x: 0.55, y: 0.4, count: 65 });
@@ -2329,7 +2500,9 @@
       upsertGameRecord(data.room);
       closeAllModals(false);
       navigateTo(`/room/${encodeURIComponent(data.room.code)}`);
+      resetChatState();
       connectWs(data.room.code, data.session.token);
+      loadChatMessages(data.room.code, { incremental: false });
       if (data.room.status === "lobby") {
         showView("view-room");
         renderLobby(false);
@@ -2347,7 +2520,13 @@
     const reactBtn = e.target.closest("[data-react]");
     if (reactBtn) {
       sound.unlock();
-      sendWsEvent({ type: "reaction", emoji: reactBtn.dataset.react });
+      const emoji = reactBtn.dataset.react;
+      if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+        sendWsEvent({ type: "reaction", emoji });
+      } else {
+        spawnFloatingReaction(emoji, state.room?.me?.display_name || "You");
+        sound.playReaction(emoji);
+      }
       return;
     }
     const sayBtn = e.target.closest("[data-say]");
@@ -2411,8 +2590,17 @@
         break;
       case "launch-firework":
         sound.unlock();
-        sendWsEvent({ type: "firework" });
+        if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+          sendWsEvent({ type: "firework" });
+        } else {
+          confetti.playRevealEffect("fireworks");
+          rooftopScene?.launchFireworks?.(3);
+          sound.playReaction("firework");
+          spawnFloatingReaction("🎆", state.room?.me?.display_name || "You");
+        }
         break;
+      case "toggle-chat": toggleChatDrawer(); break;
+      case "close-chat": toggleChatDrawer(false); break;
       case "toggle-ready": handleToggleReady(); break;
       case "open-confirm-draw": openConfirmDrawModal(); break;
       case "add-exclusion": handleAddExclusion(); break;
@@ -2444,7 +2632,13 @@
   $("form-join").addEventListener("submit", handleJoinSubmit);
   $("form-recover")?.addEventListener("submit", handleRecoverSubmit);
   $("form-edit-room").addEventListener("submit", handleEditRoomSubmit);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAllModals(); });
+  $("form-chat")?.addEventListener("submit", handleChatSubmit);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (state.chatOpen) toggleChatDrawer(false);
+      closeAllModals();
+    }
+  });
   window.addEventListener("popstate", () => routeFromUrl());
 
   function routeFromUrl() {

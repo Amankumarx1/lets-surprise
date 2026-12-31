@@ -751,3 +751,54 @@ def test_secret_notes_privacy_and_finale_wall(client: TestClient) -> None:
     rm = client.post(f"/api/rooms/{code}/rematch", headers={"X-Session-Token": toks["Aman"]}).json()
     assert rm["notes_count"] == 0
     assert rm["shared_notes_count"] == 0
+
+
+def test_room_chat_and_sfx_assets(client: TestClient) -> None:
+    created = client.post(
+        "/api/rooms",
+        json={"room_name": "Chat Rooftop", "host_name": "Aman", "target_count": 3, "host_participates": True},
+    ).json()
+    code = created["room"]["code"]
+    host_tok = created["session"]["token"]
+    mia = client.post(f"/api/rooms/{code}/join", json={"display_name": "Mia"}).json()
+    mia_tok = mia["session"]["token"]
+
+    # Unauthorized chat reads/writes rejected
+    assert client.get(f"/api/rooms/{code}/chat").status_code == 401
+    assert client.post(f"/api/rooms/{code}/chat", json={"message": "hi"}).status_code == 401
+
+    # Blank & oversized rejected
+    assert client.post(f"/api/rooms/{code}/chat", headers={"X-Session-Token": host_tok}, json={"message": "   "}).status_code == 422
+    assert client.post(f"/api/rooms/{code}/chat", headers={"X-Session-Token": host_tok}, json={"message": "a" * 241}).status_code == 422
+
+    # Post messages & verify incremental after_id fetch
+    m1 = client.post(
+        f"/api/rooms/{code}/chat",
+        headers={"X-Session-Token": host_tok},
+        json={"message": "Happy early 2027 everyone!"},
+    )
+    assert m1.status_code == 201 and m1.json()["chat_count"] == 1
+    m1_id = m1.json()["chat"]["id"]
+
+    m2 = client.post(
+        f"/api/rooms/{code}/chat",
+        headers={"X-Session-Token": mia_tok},
+        json={"message": "Just joined with my custom chit!"},
+    )
+    assert m2.status_code == 201 and m2.json()["chat_count"] == 2
+
+    all_msgs = client.get(f"/api/rooms/{code}/chat", headers={"X-Session-Token": host_tok}).json()
+    assert len(all_msgs["messages"]) == 2
+    assert all_msgs["messages"][0]["display_name"] == "Aman"
+    assert all_msgs["messages"][1]["display_name"] == "Mia"
+
+    inc = client.get(f"/api/rooms/{code}/chat?after_id={m1_id}", headers={"X-Session-Token": host_tok}).json()
+    assert len(inc["messages"]) == 1 and inc["messages"][0]["display_name"] == "Mia"
+
+    room_view = client.get(f"/api/rooms/{code}", headers={"X-Session-Token": host_tok}).json()
+    assert room_view["chat_count"] == 2
+
+    # Every bundled reaction/chat MP3 asset is served cleanly
+    for fname in ("confetti.mp3", "fire.mp3", "cheers.mp3", "sparkle.mp3", "laugh.mp3", "firework.mp3", "chat.mp3"):
+        resp = client.get(f"/assets/sfx/{fname}")
+        assert resp.status_code == 200 and len(resp.content) > 5000, fname

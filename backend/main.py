@@ -24,6 +24,7 @@ from backend.config import DATA_DIR, DB_PATH, FRONTEND_DIR, PUBLIC_BASE_URL
 from backend.database import Database, RoomError, normalize_room_code
 from backend.models import (
     AssignmentResponse,
+    ChatMessageRequest,
     CreateOrJoinResponse,
     CreateRoomRequest,
     ExclusionPairRequest,
@@ -49,6 +50,7 @@ ALLOWED_SPEECH = {
     "Love your chit! ✨",
 }
 _RECOVER_ATTEMPTS: dict[str, list[float]] = defaultdict(list)
+_CHAT_ATTEMPTS: dict[str, list[float]] = defaultdict(list)
 ALLOWED_AVATAR_STYLES = {
     "adventurer",
     "jonna-kids",
@@ -471,6 +473,41 @@ def create_app(db_path=DB_PATH) -> FastAPI:
         payload, ws_event = db.reveal_finale(code=norm_code, token=token)
         await hub.broadcast(norm_code, ws_event)
         return payload
+
+    @app.get("/api/rooms/{code}/chat")
+    async def list_chat_messages(
+        code: str,
+        after_id: int = 0,
+        authorization: Optional[str] = Header(default=None),
+        x_session_token: Optional[str] = Header(default=None),
+    ):
+        token = _extract_token(authorization, x_session_token)
+        return db.get_chat_messages(code=code, token=token, after_id=after_id)
+
+    @app.post("/api/rooms/{code}/chat", status_code=201)
+    async def send_chat_message(
+        code: str,
+        body: ChatMessageRequest,
+        authorization: Optional[str] = Header(default=None),
+        x_session_token: Optional[str] = Header(default=None),
+    ):
+        norm_code = normalize_room_code(code)
+        token = _extract_token(authorization, x_session_token)
+        rl_key = f"{norm_code}:{hashlib.sha256((token or '').encode('utf-8')).hexdigest()[:12]}"
+        now = time.monotonic()
+        recent = [t for t in _CHAT_ATTEMPTS[rl_key] if now - t < 10.0]
+        if len(recent) >= 10:
+            _CHAT_ATTEMPTS[rl_key] = recent
+            raise HTTPException(status_code=429, detail="Slow down a bit! Too many chat messages at once.")
+        result, ws_event = db.post_chat_message(
+            code=norm_code,
+            token=token,
+            message=body.message,
+        )
+        recent.append(now)
+        _CHAT_ATTEMPTS[rl_key] = recent
+        await hub.broadcast(norm_code, ws_event)
+        return result
 
     @app.get("/api/rooms/{code}/finale", response_model=FinaleResponse)
     async def get_finale(

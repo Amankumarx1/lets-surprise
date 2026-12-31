@@ -426,15 +426,82 @@
     }
   }
 
-  /* ---------------- Web Audio Party Sound Engine ---------------- */
+  /* ---------------- Web Audio Party Sound Engine + Bundled Mixkit Reaction SFX ---------------- */
+  const REACTION_SFX_MAP = {
+    "🎉": { url: "/assets/sfx/confetti.mp3", vol: 0.58 },
+    confetti: { url: "/assets/sfx/confetti.mp3", vol: 0.58 },
+    "🔥": { url: "/assets/sfx/fire.mp3", vol: 0.55 },
+    fire: { url: "/assets/sfx/fire.mp3", vol: 0.55 },
+    "🥂": { url: "/assets/sfx/cheers.mp3", vol: 0.62 },
+    cheers: { url: "/assets/sfx/cheers.mp3", vol: 0.62 },
+    "✨": { url: "/assets/sfx/sparkle.mp3", vol: 0.56 },
+    sparkle: { url: "/assets/sfx/sparkle.mp3", vol: 0.56 },
+    "😂": { url: "/assets/sfx/laugh.mp3", vol: 0.58 },
+    laugh: { url: "/assets/sfx/laugh.mp3", vol: 0.58 },
+    "🎆": { url: "/assets/sfx/firework.mp3", vol: 0.62 },
+    firework: { url: "/assets/sfx/firework.mp3", vol: 0.62 },
+    "💬": { url: "/assets/sfx/chat.mp3", vol: 0.48 },
+    chat: { url: "/assets/sfx/chat.mp3", vol: 0.48 },
+  };
+
   class SoundEngine {
     constructor() {
       this.ctx = null;
+      this.sfxCache = new Map();
       const saved = localStorage.getItem("new_year_chit_sound");
       this.enabled = saved === null ? true : saved === "on";
       this.ambienceOn = false;
       this.ambienceTimer = null;
       this.ambienceStep = 0;
+    }
+
+    _playSfxFile(key, fallbackFn) {
+      if (!this.enabled) return;
+      const spec = REACTION_SFX_MAP[key];
+      if (!spec || typeof Audio === "undefined") {
+        if (fallbackFn) fallbackFn();
+        return;
+      }
+      try {
+        let base = this.sfxCache.get(spec.url);
+        if (!base) {
+          base = new Audio(spec.url);
+          base.preload = "auto";
+          this.sfxCache.set(spec.url, base);
+        }
+        const player = base.cloneNode(true);
+        player.volume = spec.vol;
+        const p = player.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => {
+            if (fallbackFn) fallbackFn();
+          });
+        }
+      } catch {
+        if (fallbackFn) fallbackFn();
+      }
+    }
+
+    playReaction(emojiOrKey) {
+      this._playSfxFile(emojiOrKey, () => this.playPop());
+    }
+
+    playChatPop() {
+      this._playSfxFile("chat", () => this.playPop());
+    }
+
+    preloadReactions() {
+      if (typeof Audio === "undefined") return;
+      const seen = new Set();
+      Object.values(REACTION_SFX_MAP).forEach((spec) => {
+        if (seen.has(spec.url) || this.sfxCache.has(spec.url)) return;
+        seen.add(spec.url);
+        try {
+          const a = new Audio(spec.url);
+          a.preload = "auto";
+          this.sfxCache.set(spec.url, a);
+        } catch { /* ignore */ }
+      });
     }
 
     isAmbienceEnabled() { return this.ambienceOn; }
@@ -489,6 +556,7 @@
 
     unlock() {
       if (!this.enabled) return null;
+      this.preloadReactions();
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       if (!this.ctx) this.ctx = new AC();

@@ -208,6 +208,32 @@ class ShareNoteRequest(BaseModel):
     shared: bool = Field(default=True)
 
 
+class ChatMessageRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=240)
+
+    @field_validator("message")
+    @classmethod
+    def validate_chat_message(cls, v: str) -> str:
+        cleaned = " ".join(str(v).replace("\r\n", " ").replace("\n", " ").split()).strip()
+        if not cleaned:
+            raise ValueError("Type a message before sending.")
+        if len(cleaned) > 240:
+            raise ValueError("Chat messages must be at most 240 characters.")
+        return cleaned
+
+
+class ChatMessageResponse(BaseModel):
+    id: int
+    participant_id: Optional[str] = None
+    display_name: str
+    avatar_color: str
+    avatar_style: Optional[str] = None
+    avatar_seed: Optional[str] = None
+    is_host: bool = False
+    message: str
+    created_at: str
+
+
 class RecoverSessionRequest(BaseModel):
     display_name: str = Field(..., min_length=1, max_length=36)
     recovery_pin: str = Field(..., min_length=4, max_length=6)
@@ -300,6 +326,7 @@ class RoomPreviewResponse(BaseModel):
     guesses_count: int = 0
     notes_count: int = 0
     shared_notes_count: int = 0
+    chat_count: int = 0
     target_count: int
     revealed_count: int
     can_join: bool
