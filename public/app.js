@@ -1950,7 +1950,7 @@
         break;
       case "speech":
         rooftopScene?.showSpeechBubble?.(msg.participant_id, msg.text);
-        sound.playPop();
+        sound.playSpeech(msg.text);
         break;
       case "guesses_progress":
         state.room.guesses_count = msg.guesses_count;
@@ -2532,7 +2532,13 @@
     const sayBtn = e.target.closest("[data-say]");
     if (sayBtn) {
       sound.unlock();
-      sendWsEvent({ type: "say", text: sayBtn.dataset.say });
+      const text = sayBtn.dataset.say;
+      if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+        sendWsEvent({ type: "say", text });
+      } else {
+        rooftopScene?.showSpeechBubble?.(state.room?.me?.participant_id, text);
+        sound.playSpeech(text);
+      }
       return;
     }
     const tplBtn = e.target.closest("[data-note-tpl]");

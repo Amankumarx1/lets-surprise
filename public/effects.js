@@ -442,6 +442,11 @@
     firework: { url: "/assets/sfx/firework.mp3", vol: 0.62 },
     "💬": { url: "/assets/sfx/chat.mp3", vol: 0.48 },
     chat: { url: "/assets/sfx/chat.mp3", vol: 0.48 },
+    "I'm ready! ✅": { url: "/assets/sfx/speech-ready.mp3", vol: 0.56 },
+    "Hurry up! ⏰": { url: "/assets/sfx/speech-hurry.mp3", vol: 0.52 },
+    "Don't peek! 👀": { url: "/assets/sfx/speech-peek.mp3", vol: 0.56 },
+    "Happy 2027! 🥂": { url: "/assets/sfx/speech-happy2027.mp3", vol: 0.56 },
+    "Love your chit! ✨": { url: "/assets/sfx/speech-lovechit.mp3", vol: 0.56 },
   };
 
   class SoundEngine {
@@ -488,6 +493,48 @@
 
     playChatPop() {
       this._playSfxFile("chat", () => this.playPop());
+    }
+
+    playSpeech(text) {
+      this._playSfxFile(text, () => this._playSpeechFallback(text));
+    }
+
+    _playSpeechFallback(text) {
+      const ctx = this.unlock();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      switch (text) {
+        case "I'm ready! ✅":
+          this._bell(ctx, 587.33, now, 0.16, 0.06);
+          this._bell(ctx, 880.0, now + 0.08, 0.28, 0.07);
+          break;
+        case "Hurry up! ⏰":
+          [0, 0.09, 0.18].forEach((d) => this._bell(ctx, 1174.66, now + d, 0.07, 0.055));
+          break;
+        case "Don't peek! 👀": {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(240, now + 0.14);
+          osc.frequency.exponentialRampToValueAtTime(420, now + 0.26);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.3);
+          break;
+        }
+        case "Happy 2027! 🥂":
+          this.playCelebration();
+          break;
+        case "Love your chit! ✨":
+          [659.25, 830.61, 987.77, 1318.5].forEach((n, i) => this._bell(ctx, n, now + i * 0.055, 0.38, 0.05));
+          break;
+        default:
+          this.playPop();
+      }
     }
 
     preloadReactions() {

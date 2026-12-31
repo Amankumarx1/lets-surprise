@@ -798,7 +798,20 @@ def test_room_chat_and_sfx_assets(client: TestClient) -> None:
     room_view = client.get(f"/api/rooms/{code}", headers={"X-Session-Token": host_tok}).json()
     assert room_view["chat_count"] == 2
 
-    # Every bundled reaction/chat MP3 asset is served cleanly
-    for fname in ("confetti.mp3", "fire.mp3", "cheers.mp3", "sparkle.mp3", "laugh.mp3", "firework.mp3", "chat.mp3"):
+    # Every bundled reaction/chat/speech MP3 asset is served cleanly
+    for fname in (
+        "confetti.mp3",
+        "fire.mp3",
+        "cheers.mp3",
+        "sparkle.mp3",
+        "laugh.mp3",
+        "firework.mp3",
+        "chat.mp3",
+        "speech-ready.mp3",
+        "speech-hurry.mp3",
+        "speech-peek.mp3",
+        "speech-happy2027.mp3",
+        "speech-lovechit.mp3",
+    ):
         resp = client.get(f"/assets/sfx/{fname}")
         assert resp.status_code == 200 and len(resp.content) > 5000, fname
